@@ -2,7 +2,7 @@
 // @id              win10-taskbar-styler
 // @name            Windows 10 Taskbar Styler
 // @description     Modern Windows 10 taskbar: clear, blur, acrylic and opaque modes, tint, dynamic states, smooth transitions, per-app rules, presets, rounded corners, floating pill, shadow/glow, and gradient border.
-// @version         1.2.0
+// @version         1.3.0
 // @author          moonfros
 // @github          https://github.com/moonfros
 // @include         explorer.exe
@@ -22,7 +22,7 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
 > `SetWindowCompositionAttribute` (the same technique as TranslucentTB), window
 > regions and a small layered overlay window. It does nothing on Windows 11.
 
-## Features (v1.2.0)
+## Features
 
 - **Modes:** Normal, Clear, Blur, Acrylic, Opaque
 - **Tint:** `#RRGGBB` or `#AARRGGBB`. If the color has an alpha part, it wins over
@@ -38,17 +38,26 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
 - **Windows accent color mode:** read `HKCU\Software\Microsoft\Windows\DWM\ColorizationColor`
   with brightness and saturation offsets.
 - **Presets:** `Custom`, `Glass`, `Dark Dock`, `Minimal Clear`, `Accent`.
+  Any preset other than Custom overrides the matching manual settings.
 - **Floating look & rounded corners:** visual inset via window region (the real
   taskbar window is never moved or resized).
 - **Border & shadow/glow:** anti-aliased layered overlay with optional two-color
   gradient ring (configurable angle) and soft outer shadow/glow.
+- **Extend apps under the taskbar (experimental):** makes maximized apps fill the
+  whole screen so a Clear/Blur/Acrylic taskbar shows the app behind it instead of
+  the wallpaper. Trade-off: the bottom edge of apps sits under the taskbar.
 - **Safe taskbar tweaks:** optionally hide the "Show desktop" sliver.
 - **Auto-contrast:** optional tint luminance adjustment for Clear/Blur based on
-  system theme when wallpaper sampling is unavailable.
+  the system light/dark theme.
 - **Diagnostics:** configurable log level to explain why each state was chosen.
 
-## Notes & Honest Limitations
+## Notes & honest limitations
 
+- **Why the wallpaper shows behind a clear taskbar:** Windows reserves the taskbar
+  strip, so maximized apps stop above it and nothing but the desktop is behind it.
+  "Extend apps under taskbar" changes the screen work area to fix that. It is applied
+  per monitor, only while the mod runs, and undone when you disable the mod. If the
+  layout ever looks wrong, turn the setting off or restart Explorer.
 - **Centering task buttons** is intentionally NOT included: on Windows 10 it
   requires fragile hooks into internal `MSTaskListWClass` / `ReBarWindow32` layout
   code and is not reliable without risking crashes or flickering.
@@ -59,9 +68,8 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
   If the taskbar ever stays tinted, restarting Explorer fully resets it.
 - Acrylic can lag while dragging windows on some Windows 10 builds. Blur and Clear
   are smoother.
-- **Auto-contrast** currently uses the Windows light/dark theme as a fast, zero-disk
-  luminance hint rather than decoding arbitrary wallpaper image formats on the
-  shell thread.
+- **Auto-contrast** uses the Windows light/dark theme as a fast luminance hint
+  rather than decoding wallpaper images on the shell thread.
 */
 // ==/WindhawkModReadme==
 
@@ -158,7 +166,7 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
     $description: Override taskbar style for specific applications.
   - apps: ""
     $name: Process names (comma-separated)
-    $description: Example: chrome.exe,code.exe,obs64.exe
+    $description: "Example: chrome.exe,code.exe,obs64.exe"
   - trigger: foreground
     $name: Trigger condition
     $options:
@@ -180,14 +188,14 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
 - themeAndSchedule:
   - useSystemTheme: false
     $name: Follow Windows light/dark theme
-    $description: Automatically pick light or dark tint for the default state.
+    $description: Automatically pick a light or dark tint for the default state.
   - lightTintColor: "#F0F0F5"
     $name: Light theme tint color
   - darkTintColor: "#1E1E2E"
     $name: Dark theme tint color
   - useSchedule: false
     $name: Enable day/night schedule
-    $description: Switch to night tint between nightStartHour and dayStartHour.
+    $description: Switch to the night style between the night start hour and the day start hour.
   - dayStartHour: 7
     $name: Day start hour (0-23)
   - nightStartHour: 19
@@ -208,7 +216,7 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
 - accentColor:
   - enabled: false
     $name: Use Windows accent color
-    $description: Reads HKCU\Software\Microsoft\Windows\DWM\ColorizationColor as the tint.
+    $description: "Reads HKCU\\Software\\Microsoft\\Windows\\DWM\\ColorizationColor as the tint."
   - brightnessOffset: 0
     $name: Brightness offset (-100 to 100)
   - saturationOffset: 0
@@ -229,7 +237,7 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
     $description: Left and right inset for a bottom or top taskbar (top and bottom for a side taskbar).
   - insetY: 4
     $name: Edge inset (px)
-    $description: Top and bottom inset for a bottom or top taskbar. Same value on both sides keeps icons centered.
+    $description: Top and bottom inset for a bottom or top taskbar. The same value on both sides keeps icons centered.
   - enableBorder: false
     $name: Border
     $description: Draws a smooth ring around the taskbar.
@@ -240,14 +248,14 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
     $name: Border thickness (px)
   - gradientBorder: false
     $name: Gradient border
-    $description: Blend between Border color and Secondary border color.
+    $description: Blend between the border color and the secondary border color.
   - borderColor2: "#4089B4FA"
     $name: Secondary border color
   - gradientAngle: 90
     $name: Gradient angle (degrees)
   - enableShadow: false
     $name: Shadow / glow
-    $description: Soft outer drop shadow or glow around the floating pill.
+    $description: Soft outer drop shadow or glow around the taskbar.
   - shadowColor: "#000000"
     $name: Shadow / glow color
   - shadowOpacity: 90
@@ -258,20 +266,19 @@ smooth transitions, an anti-aliased gradient border, and an optional soft glow.
   - autoContrast: false
     $name: Auto-contrast tint
     $description: Nudges tint luminance on Clear/Blur based on the system light/dark theme.
+  - extendUnderTaskbar: false
+    $name: Extend apps under taskbar (experimental)
+    $description: "Maximized apps fill the whole screen, so a Clear, Blur or Acrylic taskbar shows the app behind it instead of the wallpaper. Trade-off: the bottom edge of apps is hidden under the taskbar. Not needed with auto-hide."
   $name: Modern look
 - tweaks:
   - hideShowDesktop: false
-    $name: Hide "Show desktop" sliver
+    $name: Hide the "Show desktop" sliver
     $description: Hides the thin Show desktop button on the far edge of the taskbar.
   $name: Taskbar tweaks
 - diagnostics:
   - logLevel: 1
     $name: Diagnostics log level
-    $description: 0 = Off, 1 = Errors & lifecycle, 2 = Verbose state decisions.
-    $options:
-    - 0: Off
-    - 1: Errors and lifecycle
-    - 2: Verbose (state reasons)
+    $description: "0 = off, 1 = errors and lifecycle, 2 = verbose (explains why each state was chosen)."
   $name: Diagnostics
 */
 // ==/WindhawkModSettings==
@@ -397,6 +404,7 @@ struct Settings {
     int shadowSpread = 6;
 
     bool autoContrast = false;
+    bool extendUnderTaskbar = false;
 
     // Tweaks
     bool hideShowDesktop = false;
@@ -436,6 +444,7 @@ struct TaskbarInfo {
     StateStyle animFrom;
     StateStyle animTo;
     DWORD animStartTick = 0;
+    int animDurationMs = 150;
     bool animating = false;
 
     bool hasStyle = false;
@@ -450,6 +459,14 @@ struct TaskbarInfo {
     bool overlayTopmost = false;
     bool showDesktopHidden = false;
     const wchar_t* lastReason = L"";
+
+    // Work-area extension (see ApplyWorkArea)
+    bool workAreaExtended = false;
+    RECT savedWork{};
+    HMONITOR extendedMonitor = nullptr;
+    DWORD waWindowStart = 0;
+    int waAttempts = 0;
+    bool waWarned = false;
 };
 
 // ---------------------------------------------------------------------------
@@ -474,7 +491,7 @@ static int iclamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v
 static float fclamp01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 
 // ---------------------------------------------------------------------------
-// Color / Registry helpers
+// Color / registry helpers
 // ---------------------------------------------------------------------------
 
 static bool ReadDwordRegistry(HKEY root, const wchar_t* subKey, const wchar_t* valueName,
@@ -648,7 +665,7 @@ static std::vector<std::wstring> ParseProcessList(PCWSTR raw) {
     std::vector<std::wstring> list;
     if (!raw) return list;
     std::wstring current;
-    for (const wchar_t* p = raw; ; ++p) {
+    for (const wchar_t* p = raw;; ++p) {
         if (*p == L',' || *p == L';' || *p == L'\0') {
             while (!current.empty() && (current.front() == L' ' || current.front() == L'\t'))
                 current.erase(current.begin());
@@ -817,9 +834,11 @@ static void LoadSettings() {
         if (!ParseHexColor(sc, &s.shadowRgb, nullptr, nullptr)) s.shadowRgb = RGB(0, 0, 0);
         Wh_FreeStringSetting(sc);
     }
-    s.shadowAlpha = static_cast<uint8_t>(iclamp(Wh_GetIntSetting(L"appearance.shadowOpacity"), 0, 255));
+    s.shadowAlpha =
+        static_cast<uint8_t>(iclamp(Wh_GetIntSetting(L"appearance.shadowOpacity"), 0, 255));
     s.shadowSpread = iclamp(Wh_GetIntSetting(L"appearance.shadowSpread"), 1, 20);
     s.autoContrast = Wh_GetIntSetting(L"appearance.autoContrast") != 0;
+    s.extendUnderTaskbar = Wh_GetIntSetting(L"appearance.extendUnderTaskbar") != 0;
 
     s.hideShowDesktop = Wh_GetIntSetting(L"tweaks.hideShowDesktop") != 0;
 
@@ -1008,8 +1027,9 @@ static StateStyle ResolveStyle(HWND taskbar, const Settings& s, const wchar_t** 
         st = s.nightStyle;
         reason = L"schedule(night)";
     } else if (s.useSystemTheme) {
-        st.rgb = IsSystemLightTheme() ? s.lightTintRgb : s.darkTintRgb;
-        reason = IsSystemLightTheme() ? L"theme(light)" : L"theme(dark)";
+        const bool light = IsSystemLightTheme();
+        st.rgb = light ? s.lightTintRgb : s.darkTintRgb;
+        reason = light ? L"theme(light)" : L"theme(dark)";
     }
 
     if (s.useAccentColor) {
@@ -1021,7 +1041,7 @@ static StateStyle ResolveStyle(HWND taskbar, const Settings& s, const wchar_t** 
     }
 
     if (s.autoContrast && (st.mode == Mode::Clear || st.mode == Mode::Blur)) {
-        bool light = IsSystemLightTheme();
+        const bool light = IsSystemLightTheme();
         st.rgb = AdjustRgbSatBright(st.rgb, 0, light ? 15 : -15);
     }
 
@@ -1083,6 +1103,7 @@ static void ApplyAccent(HWND hwnd, TaskbarInfo& info, const StateStyle& st) {
     info.hasApplied = true;
     info.appliedMode = st.mode;
 
+    // Going back to Normal: ask Explorer to repaint with its own stock accent.
     if (st.mode == Mode::Normal && leavingStyled) {
         SendMessageW(hwnd, WM_THEMECHANGED, 0, 0);
     }
@@ -1111,7 +1132,7 @@ static void ApplyTweaks(HWND taskbar, TaskbarInfo& info, const Settings& s) {
     }
 }
 
-// Draws an anti-aliased rounded-rect ring (solid or 2-color gradient) and
+// Draws an anti-aliased rounded-rect ring (solid or two-color gradient) and an
 // optional soft outer shadow/glow into a premultiplied BGRA bitmap.
 static bool RenderOverlay(HWND overlay, int x, int y, int w, int h, int radius,
                           const OverlayKey& k) {
@@ -1144,7 +1165,8 @@ static bool RenderOverlay(HWND overlay, int x, int y, int w, int h, int radius,
         const float r2 = GetRValue(k.rgb2), g2 = GetGValue(k.rgb2), b2 = GetBValue(k.rgb2);
         const float a1 = k.a1 / 255.f, a2 = k.a2 / 255.f;
 
-        const float sr = GetRValue(k.shadowRgb), sg = GetGValue(k.shadowRgb), sb = GetBValue(k.shadowRgb);
+        const float sr = GetRValue(k.shadowRgb), sg = GetGValue(k.shadowRgb),
+                    sb = GetBValue(k.shadowRgb);
         const float sa = k.shadowAlpha / 255.f;
         const float invSpread = k.spread > 0 ? (1.f / static_cast<float>(k.spread)) : 0.f;
 
@@ -1166,18 +1188,18 @@ static bool RenderOverlay(HWND overlay, int x, int y, int w, int h, int radius,
 
                 float outA = 0.f, outR = 0.f, outG = 0.f, outB = 0.f;
 
-                // Soft outer shadow/glow (d > 0)
+                // Soft outer shadow/glow (outside the shape, d > 0).
                 if (k.shadow && d > 0.f && d < static_cast<float>(k.spread)) {
                     float falloff = 1.f - d * invSpread;
                     falloff *= falloff;  // smooth quadratic fade
-                    float sha = falloff * sa;
+                    const float sha = falloff * sa;
                     outA = sha;
                     outR = sr * sha;
                     outG = sg * sha;
                     outB = sb * sha;
                 }
 
-                // Anti-aliased border ring
+                // Anti-aliased border ring.
                 if (k.border) {
                     const float ringCov = fclamp01(0.5f - d) - fclamp01(0.5f - (d + ft));
                     if (ringCov > 0.f) {
@@ -1190,7 +1212,7 @@ static bool RenderOverlay(HWND overlay, int x, int y, int w, int h, int radius,
                         const float bg = (g1 + (g2 - g1) * t) * ba;
                         const float bb = (b1 + (b2 - b1) * t) * ba;
 
-                        // Premultiplied src-over composite
+                        // Premultiplied source-over composite.
                         const float invBa = 1.f - ba;
                         outR = br + outR * invBa;
                         outG = bg + outG * invBa;
@@ -1244,6 +1266,8 @@ static void ApplyOverlay(HWND owner, TaskbarInfo& info, const Settings& s, int x
     bool created = false;
 
     if (!info.overlay || !IsWindow(info.overlay)) {
+        // A STATIC window needs no custom class or window procedure, so nothing of ours
+        // stays registered after the mod unloads. Owned by the taskbar so it stays above it.
         info.overlay = CreateWindowExW(
             WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"Static",
             L"", WS_POPUP, ox, oy, ow, oh, owner, nullptr, GetModuleHandleW(nullptr), nullptr);
@@ -1308,6 +1332,7 @@ static void ApplyShape(HWND hwnd, TaskbarInfo& info, const Settings& s) {
         return;
     }
 
+    // The window itself is never moved or resized. We only clip what is visible.
     int ix = s.floating ? s.insetX : 0;
     int iy = s.floating ? s.insetY : 0;
     ix = imin(ix, imax(0, (w - 64) / 2));
@@ -1329,10 +1354,12 @@ static void ApplyShape(HWND hwnd, TaskbarInfo& info, const Settings& s) {
             info.hasRegion = false;
         }
     } else if (!info.hasRegion || !(key == info.regionKey)) {
+        // Only touch the region when something changed: SetWindowRgn can itself cause
+        // window-pos messages, and Explorer repaints the whole bar when it changes.
         HRGN rgn = r > 0 ? CreateRoundRectRgn(ix, iy, ix + pw + 1, iy + ph + 1, r * 2, r * 2)
                          : CreateRectRgn(ix, iy, ix + pw, iy + ph);
         if (rgn) {
-            if (SetWindowRgn(hwnd, rgn, TRUE)) {
+            if (SetWindowRgn(hwnd, rgn, TRUE)) {  // the system owns rgn on success
                 info.hasRegion = true;
                 info.regionKey = key;
             } else {
@@ -1345,6 +1372,72 @@ static void ApplyShape(HWND hwnd, TaskbarInfo& info, const Settings& s) {
     ApplyOverlay(hwnd, info, s, wr.left + ix, wr.top + iy, pw, ph, r);
 }
 
+// Windows reserves the taskbar strip, so maximized apps stop above it and only the
+// wallpaper is behind a transparent taskbar. Setting the monitor's work area to the
+// whole monitor lets apps extend underneath, so Blur/Acrylic/Clear show the app.
+static void RestoreWorkArea(TaskbarInfo& info) {
+    if (!info.workAreaExtended) return;
+    info.workAreaExtended = false;
+
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (!info.extendedMonitor || !GetMonitorInfoW(info.extendedMonitor, &mi)) return;
+
+    // Only undo it if the work area is still the one we set. If it differs, Explorer
+    // has already recomputed it and there is nothing to restore.
+    if (!EqualRect(&mi.rcWork, &mi.rcMonitor)) return;
+
+    RECT original = info.savedWork;
+    if (!SystemParametersInfoW(SPI_SETWORKAREA, 0, &original, SPIF_SENDCHANGE) &&
+        g_logLevel.load() >= 1) {
+        Wh_Log(L"Failed to restore the work area (err=%lu)", GetLastError());
+    }
+}
+
+static void ApplyWorkArea(HWND hwnd, TaskbarInfo& info, const Settings& s) {
+    if (!s.extendUnderTaskbar) {
+        RestoreWorkArea(info);
+        info.waWarned = false;
+        return;
+    }
+
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (!mon || !GetMonitorInfoW(mon, &mi)) return;
+
+    // Already full screen (we set it, or the taskbar is auto-hidden): nothing to do.
+    // This also stops the WM_SETTINGCHANGE we cause from looping.
+    if (EqualRect(&mi.rcWork, &mi.rcMonitor)) return;
+
+    // If Explorer keeps resetting the work area, stop after a few tries instead of
+    // fighting it forever.
+    const DWORD now = GetTickCount();
+    if (now - info.waWindowStart > 2000) {
+        info.waWindowStart = now;
+        info.waAttempts = 0;
+    }
+    if (info.waAttempts >= 4) {
+        if (!info.waWarned && g_logLevel.load() >= 1) {
+            Wh_Log(L"Explorer keeps resetting the work area; pausing the extension");
+        }
+        info.waWarned = true;
+        return;
+    }
+    info.waAttempts++;
+
+    // rcWork is Explorer's real work area right now, so remember it for restoring.
+    RECT target = mi.rcMonitor;
+    const RECT previous = mi.rcWork;
+    if (SystemParametersInfoW(SPI_SETWORKAREA, 0, &target, SPIF_SENDCHANGE)) {
+        info.savedWork = previous;
+        info.extendedMonitor = mon;
+        info.workAreaExtended = true;
+    } else if (g_logLevel.load() >= 1) {
+        Wh_Log(L"Failed to extend the work area (err=%lu)", GetLastError());
+    }
+}
+
 static void StopAnimTimer(HWND hwnd, TaskbarInfo& info) {
     if (info.animating) {
         KillTimer(hwnd, kAnimTimerId);
@@ -1353,17 +1446,18 @@ static void StopAnimTimer(HWND hwnd, TaskbarInfo& info) {
 }
 
 static void StepAnimation(HWND hwnd, TaskbarInfo& info) {
-    const Settings s = GetSettings();
-    DWORD elapsed = GetTickCount() - info.animStartTick;
-    float t = s.transitionMs > 0 ? static_cast<float>(elapsed) / static_cast<float>(s.transitionMs) : 1.f;
+    const DWORD elapsed = GetTickCount() - info.animStartTick;
+    const float t = info.animDurationMs > 0
+                        ? static_cast<float>(elapsed) / static_cast<float>(info.animDurationMs)
+                        : 1.f;
     if (t >= 1.f) {
         info.style = info.animTo;
         ApplyAccent(hwnd, info, info.style);
         StopAnimTimer(hwnd, info);
         return;
     }
-    // Ease-out quadratic
-    float e = 1.f - (1.f - t) * (1.f - t);
+    // Ease-out quadratic.
+    const float e = 1.f - (1.f - t) * (1.f - t);
     StateStyle cur = info.animTo;
     cur.rgb = LerpColor(info.animFrom.rgb, info.animTo.rgb, e);
     cur.alpha = static_cast<uint8_t>(
@@ -1373,7 +1467,7 @@ static void StepAnimation(HWND hwnd, TaskbarInfo& info) {
     ApplyAccent(hwnd, info, cur);
 }
 
-// recompute = true re-evaluates the dynamic state.
+// recompute = true re-evaluates the dynamic state (Start open, maximized window...).
 static void Refresh(HWND hwnd, TaskbarInfo& info, bool recompute, bool accent) {
     if (g_uninitializing.load() || info.busy || !IsWindow(hwnd)) return;
     info.busy = true;
@@ -1391,12 +1485,12 @@ static void Refresh(HWND hwnd, TaskbarInfo& info, bool recompute, bool accent) {
 
         const bool changed = !info.hasStyle || next.mode != info.style.mode ||
                              next.rgb != info.style.rgb || next.alpha != info.style.alpha;
-        if (s.transitionsEnabled && info.hasStyle && changed &&
-            next.mode != Mode::Normal && info.style.mode != Mode::Normal &&
-            next.mode != Mode::Clear) {
+        if (s.transitionsEnabled && info.hasStyle && changed && next.mode != Mode::Normal &&
+            info.style.mode != Mode::Normal && next.mode != Mode::Clear) {
             info.animFrom = info.style;
             info.animTo = next;
             info.animStartTick = GetTickCount();
+            info.animDurationMs = s.transitionMs;
             if (!info.animating) {
                 SetTimer(hwnd, kAnimTimerId, kAnimIntervalMs, nullptr);
                 info.animating = true;
@@ -1414,19 +1508,21 @@ static void Refresh(HWND hwnd, TaskbarInfo& info, bool recompute, bool accent) {
     if (accent) ApplyAccent(hwnd, info, info.style);
     ApplyShape(hwnd, info, s);
     ApplyTweaks(hwnd, info, s);
+    ApplyWorkArea(hwnd, info, s);
 
     info.busy = false;
 }
 
 static void Restore(HWND hwnd, TaskbarInfo& info) {
-    info.busy = true;
+    info.busy = true;  // stop our own handlers re-applying while we undo things
     StopAnimTimer(hwnd, info);
+    RestoreWorkArea(info);
 
-    // Restore Show desktop button if we hid it
+    // Restore the Show desktop button if we hid it.
     if (info.showDesktopHidden) {
         HWND tray = FindWindowExW(hwnd, nullptr, L"TrayNotifyWnd", nullptr);
-        HWND showDesktop = tray ? FindWindowExW(tray, nullptr, L"TrayShowDesktopButtonWClass", nullptr)
-                                : nullptr;
+        HWND showDesktop =
+            tray ? FindWindowExW(tray, nullptr, L"TrayShowDesktopButtonWClass", nullptr) : nullptr;
         if (showDesktop) ShowWindow(showDesktop, SW_SHOW);
         info.showDesktopHidden = false;
     }
@@ -1441,6 +1537,7 @@ static void Restore(HWND hwnd, TaskbarInfo& info) {
         p.AccentState = ACCENT_DISABLED;
         SetAccent(hwnd, p);
     }
+    // Explorer applies its stock look again when it handles this.
     SendMessageW(hwnd, WM_THEMECHANGED, 0, 0);
     RedrawWindow(hwnd, nullptr, nullptr,
                  RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
@@ -1448,12 +1545,14 @@ static void Restore(HWND hwnd, TaskbarInfo& info) {
 
 // ---------------------------------------------------------------------------
 // Taskbar subclass (runs on the taskbar's thread)
+// Windhawk's subclass callback has 5 parameters (no uIdSubclass).
 // ---------------------------------------------------------------------------
 
 static LRESULT CALLBACK TaskbarSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
-                                            UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
+                                            DWORD_PTR dwRefData) {
     auto* info = reinterpret_cast<TaskbarInfo*>(dwRefData);
 
+    // Registered messages are not compile-time constants, so they can't be case labels.
     if (g_msgRefresh && uMsg == g_msgRefresh) {
         if (info) Refresh(hWnd, *info, true, true);
         return 0;
@@ -1462,14 +1561,15 @@ static LRESULT CALLBACK TaskbarSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
         if (info) Restore(hWnd, *info);
         return 0;
     }
-    if (uMsg == WM_TIMER && wParam == kAnimTimerId) {
-        if (info && !g_uninitializing.load()) StepAnimation(hWnd, *info);
+    // Only swallow the timer while our own animation owns it, so we never steal
+    // a timer that Explorer set with the same id.
+    if (uMsg == WM_TIMER && wParam == kAnimTimerId && info && info->animating) {
+        if (!g_uninitializing.load()) StepAnimation(hWnd, *info);
         return 0;
     }
 
     if (uMsg == WM_NCDESTROY) {
         if (info) StopAnimTimer(hWnd, *info);
-        RemoveWindowSubclass(hWnd, TaskbarSubclassProc, uIdSubclass);
         LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
 
         bool owned = false;
@@ -1478,7 +1578,7 @@ static LRESULT CALLBACK TaskbarSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
             auto it = g_taskbars.find(hWnd);
             if (it != g_taskbars.end()) {
                 g_taskbars.erase(it);
-                owned = true;
+                owned = true;  // otherwise Wh_ModUninit already took ownership
             }
         }
         if (owned && info) {
@@ -1496,9 +1596,11 @@ static LRESULT CALLBACK TaskbarSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam,
         case WM_THEMECHANGED:
         case WM_SETTINGCHANGE:
         case WM_DISPLAYCHANGE:
+            // Explorer may have re-applied its own accent, so push ours again.
             Refresh(hWnd, *info, false, true);
             break;
         case WM_WINDOWPOSCHANGED:
+            // Size, position (auto-hide) and z-order (fullscreen apps) changes.
             Refresh(hWnd, *info, false, false);
             break;
     }
@@ -1522,6 +1624,7 @@ static void TrackTaskbar(HWND hwnd) {
         g_taskbars[hwnd] = info;
     }
 
+    // Works from any thread: Wh_ModInit runs on a Windhawk thread, not Explorer's.
     if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, TaskbarSubclassProc,
                                                        reinterpret_cast<DWORD_PTR>(info))) {
         if (g_logLevel.load() >= 1) Wh_Log(L"Failed to subclass taskbar window %p", hwnd);
@@ -1556,6 +1659,7 @@ static void PostRefreshAll() {
     for (HWND h : list) PostMessageW(h, g_msgRefresh, 0, 0);
 }
 
+// Catches taskbars created later (monitor plugged in, taskbar recreated).
 using CreateWindowExW_t = decltype(&CreateWindowExW);
 static CreateWindowExW_t CreateWindowExW_Original = nullptr;
 
@@ -1576,7 +1680,7 @@ static HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR cls, LPCWSTR name
 // ---------------------------------------------------------------------------
 
 static constexpr UINT kDebounceMs = 40;
-static UINT_PTR g_debounceTimer = 0;            // worker thread only
+static UINT_PTR g_debounceTimer = 0;              // worker thread only
 static std::unordered_set<HWND> g_zoomedWindows;  // worker thread only
 
 static void ScheduleRefresh() {
@@ -1606,6 +1710,8 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG id
             break;
 
         case EVENT_OBJECT_LOCATIONCHANGE: {
+            // Fires constantly while windows move, so only react when a top-level
+            // window actually changes between maximized and not maximized.
             if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) break;
             if (GetAncestor(hwnd, GA_ROOT) != hwnd) break;
             const bool zoomed = IsZoomed(hwnd) != 0;
@@ -1623,7 +1729,7 @@ static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG id
 static DWORD WINAPI WorkerThreadProc(LPVOID param) {
     HANDLE ready = static_cast<HANDLE>(param);
     MSG msg;
-    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);  // create the queue
 
     const DWORD flags = WINEVENT_OUTOFCONTEXT;
     HWINEVENTHOOK hooks[5] = {
@@ -1725,7 +1831,7 @@ BOOL Wh_ModInit() {
 
     LoadSettings();
     if (g_logLevel.load() >= 1) {
-        Wh_Log(L"Initialized Windows 10 Taskbar Styler v1.2.0 (build %lu)", build);
+        Wh_Log(L"Initialized Windows 10 Taskbar Styler v1.3.0 (build %lu)", build);
     }
 
     Wh_SetFunctionHook(reinterpret_cast<void*>(CreateWindowExW),
@@ -1754,12 +1860,13 @@ void Wh_ModUninit() {
     std::unordered_map<HWND, TaskbarInfo*> taskbars;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        taskbars.swap(g_taskbars);
+        taskbars.swap(g_taskbars);  // from here on this function owns the infos
     }
 
     for (auto& kv : taskbars) {
         HWND hwnd = kv.first;
         if (IsWindow(hwnd)) {
+            // Undo everything on the taskbar's own thread (overlay, region, accent).
             DWORD_PTR result = 0;
             SendMessageTimeoutW(hwnd, g_msgCleanup, 0, 0, SMTO_ABORTIFHUNG, 3000, &result);
             WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, TaskbarSubclassProc);
