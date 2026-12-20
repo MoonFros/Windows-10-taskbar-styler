@@ -1,69 +1,84 @@
 // ==WindhawkMod==
 // @id              win10-taskbar-styler
 // @name            Windows 10 Taskbar Styler
-// @description     Ultra-modern taskbar styling for Windows 10 (transparency, blur, acrylic, tint, dynamic states, rounded corners, floating margins, and border accent).
-// @version         1.0.0
+// @description     Modern Windows 10 taskbar: clear, blur, acrylic and opaque modes, tint, dynamic states, smooth transitions, per-app rules, presets, rounded corners, floating pill, shadow/glow, and gradient border.
+// @version         1.2.0
 // @author          moonfros
 // @github          https://github.com/moonfros
 // @include         explorer.exe
 // @architecture    x86-64
-// @compilerOptions -ldwmapi -luser32 -lgdi32 -lcomctl32
+// @compilerOptions -lcomctl32 -ldwmapi -lgdi32 -luser32 -ladvapi32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
 # Windows 10 Taskbar Styler
 
-Style the Windows 10 taskbar (`Shell_TrayWnd` and `Shell_SecondaryTrayWnd`) with a modern,
-TranslucentTB-inspired look plus optional rounded corners, floating margins, and a subtle
-border line.
+Style the Windows 10 taskbar (`Shell_TrayWnd` and every `Shell_SecondaryTrayWnd`)
+with a TranslucentTB-style look plus rounded corners, a floating "dock" look,
+smooth transitions, an anti-aliased gradient border, and an optional soft glow.
 
-> **Note:** Because the Windows 10 taskbar is Win32-based (not XAML like Windows 11), this
-> mod uses `SetWindowCompositionAttribute` and standard Win32 window styling APIs. A full
-> XAML-style redesign is not possible on Windows 10.
+> The Windows 10 taskbar is Win32, not XAML. This mod uses
+> `SetWindowCompositionAttribute` (the same technique as TranslucentTB), window
+> regions and a small layered overlay window. It does nothing on Windows 11.
 
-## Features
+## Features (v1.2.0)
 
-- **Appearance modes:** `Normal`, `Clear` (fully transparent), `Blur`, `Acrylic`, `Opaque`
-- **Custom tint color & opacity:** Hex ARGB color string (`#AARRGGBB` or `#RRGGBB`) and `0–255` opacity slider
-- **Dynamic states:** Separate appearance, color, and opacity for:
-  - Default (desktop / normal window)
-  - Window maximized on that monitor
-  - Start menu open
-  - Task View / Search open
-- **Multi-monitor support:** Styles the primary taskbar (`Shell_TrayWnd`) and all secondary
-  taskbars (`Shell_SecondaryTrayWnd`), automatically reacting to display changes and Explorer restarts
-- **Modern layout options:**
-  - Rounded corners via `SetWindowRgn` (updates automatically on resize)
-  - Floating taskbar with horizontal & bottom screen-edge margins
-  - Optional thin border line with custom color and thickness
-  - Option to hide only the taskbar background while keeping icons visible
-- **Live reload:** Settings apply immediately without restarting Explorer
+- **Modes:** Normal, Clear, Blur, Acrylic, Opaque
+- **Tint:** `#RRGGBB` or `#AARRGGBB`. If the color has an alpha part, it wins over
+  the opacity setting; otherwise the opacity setting (0-255) is used.
+- **Dynamic states:** separate style for a maximized window on that monitor, the
+  Start menu, and Search / Task View.
+- **Smooth transitions:** optional color/opacity fade (~150 ms configurable) using
+  a lightweight timer on the taskbar thread.
+- **Per-app rules:** force a specific mode/tint while listed processes
+  (e.g. `chrome.exe,code.exe`) are foreground or maximized.
+- **Theme & time-of-day states:** optionally switch tint based on Windows
+  light/dark system theme or a day/night hour schedule.
+- **Windows accent color mode:** read `HKCU\Software\Microsoft\Windows\DWM\ColorizationColor`
+  with brightness and saturation offsets.
+- **Presets:** `Custom`, `Glass`, `Dark Dock`, `Minimal Clear`, `Accent`.
+- **Floating look & rounded corners:** visual inset via window region (the real
+  taskbar window is never moved or resized).
+- **Border & shadow/glow:** anti-aliased layered overlay with optional two-color
+  gradient ring (configurable angle) and soft outer shadow/glow.
+- **Safe taskbar tweaks:** optionally hide the "Show desktop" sliver.
+- **Auto-contrast:** optional tint luminance adjustment for Clear/Blur based on
+  system theme when wallpaper sampling is unavailable.
+- **Diagnostics:** configurable log level to explain why each state was chosen.
 
-## Screenshots
+## Notes & Honest Limitations
 
-_Add screenshots of your customized taskbar here after testing._
-
-## Known Limitations (Windows 10)
-
-- **Acrylic lag on older builds:** On some Windows 10 builds (1903/1909), dragging windows over
-  an Acrylic taskbar can show slight compositor lag; `Blur` or `Clear` is smoother.
-- **Rounded corners clipping:** `SetWindowRgn` produces non-antialiased edges on Win32 windows.
-  Smaller radii (e.g., `6–12` px) tend to look cleanest.
-- **Floating margins & maximized windows:** Windows does not automatically reserve the floating
-  margin space for maximized windows without modifying appbars; keep margins subtle (`4–12` px).
-- **Start / Search detection:** Uses window class/title heuristics (`Windows.UI.Core.CoreWindow`
-  and `Shell_TrayWnd` state) which may vary slightly across Windows 10 feature updates.
-- **Border line:** Drawn over the taskbar's non-client/client top edge during repaint; heavy
-  Explorer redraws may momentarily flicker it.
+- **Centering task buttons** is intentionally NOT included: on Windows 10 it
+  requires fragile hooks into internal `MSTaskListWClass` / `ReBarWindow32` layout
+  code and is not reliable without risking crashes or flickering.
+- Start / Search detection uses the owning process (`StartMenuExperienceHost`,
+  `SearchApp`, `SearchHost`, `SearchUI`), so it works in any display language.
+  Targets Windows 10 2004 and newer.
+- `Normal` mode and disabling the mod ask Explorer to repaint with its stock look.
+  If the taskbar ever stays tinted, restarting Explorer fully resets it.
+- Acrylic can lag while dragging windows on some Windows 10 builds. Blur and Clear
+  are smoother.
+- **Auto-contrast** currently uses the Windows light/dark theme as a fast, zero-disk
+  luminance hint rather than decoding arbitrary wallpaper image formats on the
+  shell thread.
 */
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
 /*
+- preset: custom
+  $name: Preset
+  $description: Quick style bundle. Choose Custom to use all manual settings below.
+  $options:
+  - custom: Custom (use manual settings)
+  - glass: Glass (Acrylic + subtle border)
+  - darkDock: Dark Dock (Floating rounded pill + shadow)
+  - minimalClear: Minimal Clear (Transparent bar)
+  - accent: Accent (Windows accent color)
 - defaultState:
   - mode: acrylic
-    $name: Default appearance mode
+    $name: Appearance
     $description: Taskbar style when no dynamic state is active.
     $options:
     - normal: Normal (Windows default)
@@ -72,19 +87,18 @@ _Add screenshots of your customized taskbar here after testing._
     - acrylic: Acrylic
     - opaque: Opaque
   - tintColor: "#1E1E2E"
-    $name: Default tint color (hex RGB or ARGB)
-    $description: Hex color such as #1E1E2E or #CC1E1E2E.
+    $name: Tint color
+    $description: "#RRGGBB or #AARRGGBB. An alpha part overrides the opacity below."
   - opacity: 140
-    $name: Default tint opacity (0-255)
-    $description: Alpha intensity applied to the tint color (0 = fully transparent, 255 = solid).
+    $name: Tint opacity (0-255)
+    $description: 0 is fully transparent, 255 is solid.
   $name: Default state
-
 - maximizedState:
   - enabled: true
-    $name: Enable maximized-window state
-    $description: Switch taskbar style when a window is maximized on that monitor.
+    $name: Enable
+    $description: Switch style when a window is maximized on that monitor.
   - mode: opaque
-    $name: Maximized appearance mode
+    $name: Appearance
     $options:
     - normal: Normal (Windows default)
     - clear: Clear (fully transparent)
@@ -92,17 +106,16 @@ _Add screenshots of your customized taskbar here after testing._
     - acrylic: Acrylic
     - opaque: Opaque
   - tintColor: "#14141F"
-    $name: Maximized tint color (hex RGB or ARGB)
+    $name: Tint color
   - opacity: 235
-    $name: Maximized tint opacity (0-255)
+    $name: Tint opacity (0-255)
   $name: Maximized window state
-
 - startMenuState:
   - enabled: true
-    $name: Enable Start menu open state
-    $description: Switch taskbar style when the Start menu is open.
+    $name: Enable
+    $description: Switch style while the Start menu is open.
   - mode: acrylic
-    $name: Start menu appearance mode
+    $name: Appearance
     $options:
     - normal: Normal (Windows default)
     - clear: Clear (fully transparent)
@@ -110,17 +123,16 @@ _Add screenshots of your customized taskbar here after testing._
     - acrylic: Acrylic
     - opaque: Opaque
   - tintColor: "#202030"
-    $name: Start menu tint color (hex RGB or ARGB)
+    $name: Tint color
   - opacity: 190
-    $name: Start menu tint opacity (0-255)
+    $name: Tint opacity (0-255)
   $name: Start menu state
-
 - taskViewSearchState:
   - enabled: true
-    $name: Enable Task View / Search state
-    $description: Switch taskbar style when Task View or Windows Search is open.
+    $name: Enable
+    $description: Switch style while Search or Task View is open.
   - mode: blur
-    $name: Task View / Search appearance mode
+    $name: Appearance
     $options:
     - normal: Normal (Windows default)
     - clear: Clear (fully transparent)
@@ -128,57 +140,168 @@ _Add screenshots of your customized taskbar here after testing._
     - acrylic: Acrylic
     - opaque: Opaque
   - tintColor: "#1A1A28"
-    $name: Task View / Search tint color (hex RGB or ARGB)
+    $name: Tint color
   - opacity: 175
-    $name: Task View / Search tint opacity (0-255)
-  $name: Task View / Search state
-
+    $name: Tint opacity (0-255)
+  $name: Search / Task View state
+- transitions:
+  - enabled: false
+    $name: Enable smooth transitions
+    $description: Smoothly fade tint color and opacity when changing states.
+  - durationMs: 150
+    $name: Duration (ms)
+    $description: Transition length in milliseconds (50-1000).
+  $name: Smooth transitions
+- perAppRules:
+  - enabled: false
+    $name: Enable per-app rules
+    $description: Override taskbar style for specific applications.
+  - apps: ""
+    $name: Process names (comma-separated)
+    $description: Example: chrome.exe,code.exe,obs64.exe
+  - trigger: foreground
+    $name: Trigger condition
+    $options:
+    - foreground: When app is foreground
+    - maximized: When app is maximized on that monitor
+  - mode: opaque
+    $name: Appearance
+    $options:
+    - normal: Normal (Windows default)
+    - clear: Clear (fully transparent)
+    - blur: Blur
+    - acrylic: Acrylic
+    - opaque: Opaque
+  - tintColor: "#101018"
+    $name: Tint color
+  - opacity: 240
+    $name: Tint opacity (0-255)
+  $name: Per-app rules
+- themeAndSchedule:
+  - useSystemTheme: false
+    $name: Follow Windows light/dark theme
+    $description: Automatically pick light or dark tint for the default state.
+  - lightTintColor: "#F0F0F5"
+    $name: Light theme tint color
+  - darkTintColor: "#1E1E2E"
+    $name: Dark theme tint color
+  - useSchedule: false
+    $name: Enable day/night schedule
+    $description: Switch to night tint between nightStartHour and dayStartHour.
+  - dayStartHour: 7
+    $name: Day start hour (0-23)
+  - nightStartHour: 19
+    $name: Night start hour (0-23)
+  - nightMode: acrylic
+    $name: Night appearance
+    $options:
+    - normal: Normal (Windows default)
+    - clear: Clear (fully transparent)
+    - blur: Blur
+    - acrylic: Acrylic
+    - opaque: Opaque
+  - nightTintColor: "#0E0E18"
+    $name: Night tint color
+  - nightOpacity: 200
+    $name: Night tint opacity (0-255)
+  $name: Theme & schedule
+- accentColor:
+  - enabled: false
+    $name: Use Windows accent color
+    $description: Reads HKCU\Software\Microsoft\Windows\DWM\ColorizationColor as the tint.
+  - brightnessOffset: 0
+    $name: Brightness offset (-100 to 100)
+  - saturationOffset: 0
+    $name: Saturation offset (-100 to 100)
+  $name: Windows accent color
 - appearance:
   - hideBackgroundOnly: false
-    $name: Hide background only (keep icons visible)
-    $description: Forces the taskbar surface fully transparent while leaving icons and text intact.
+    $name: Hide background only
+    $description: Forces a fully transparent taskbar surface in every state. Icons stay visible.
   - cornerRadius: 0
     $name: Corner radius (px)
-    $description: Set to 0 to disable rounded corners. Typical modern values are 8-14.
+    $description: 0 disables rounded corners. Modern values are 8-14.
   - enableFloating: false
-    $name: Enable floating taskbar margins
-    $description: Insets the taskbar from the screen edges using the margins below.
-  - marginHorizontal: 10
-    $name: Horizontal margin (px)
-    $description: Left and right inset when floating mode is enabled.
-  - marginBottom: 6
-    $name: Edge margin (px)
-    $description: Distance from the nearest screen edge when floating mode is enabled.
+    $name: Floating look
+    $description: Visually insets the taskbar from the screen edges (the real window is not moved).
+  - insetX: 10
+    $name: Side inset (px)
+    $description: Left and right inset for a bottom or top taskbar (top and bottom for a side taskbar).
+  - insetY: 4
+    $name: Edge inset (px)
+    $description: Top and bottom inset for a bottom or top taskbar. Same value on both sides keeps icons centered.
   - enableBorder: false
-    $name: Enable thin border line
-    $description: Draws a subtle accent line along the taskbar edge.
+    $name: Border
+    $description: Draws a smooth ring around the taskbar.
   - borderColor: "#40FFFFFF"
-    $name: Border color (hex RGB or ARGB)
-    $description: Hex color for the thin border line.
+    $name: Border color
+    $description: "#RRGGBB or #AARRGGBB."
   - borderThickness: 1
     $name: Border thickness (px)
-    $description: Thickness of the border line (1-4 px recommended).
-  $name: Modern look options
+  - gradientBorder: false
+    $name: Gradient border
+    $description: Blend between Border color and Secondary border color.
+  - borderColor2: "#4089B4FA"
+    $name: Secondary border color
+  - gradientAngle: 90
+    $name: Gradient angle (degrees)
+  - enableShadow: false
+    $name: Shadow / glow
+    $description: Soft outer drop shadow or glow around the floating pill.
+  - shadowColor: "#000000"
+    $name: Shadow / glow color
+  - shadowOpacity: 90
+    $name: Shadow / glow opacity (0-255)
+  - shadowSpread: 6
+    $name: Shadow / glow spread (px)
+    $description: 1-20 px soft falloff radius.
+  - autoContrast: false
+    $name: Auto-contrast tint
+    $description: Nudges tint luminance on Clear/Blur based on the system light/dark theme.
+  $name: Modern look
+- tweaks:
+  - hideShowDesktop: false
+    $name: Hide "Show desktop" sliver
+    $description: Hides the thin Show desktop button on the far edge of the taskbar.
+  $name: Taskbar tweaks
+- diagnostics:
+  - logLevel: 1
+    $name: Diagnostics log level
+    $description: 0 = Off, 1 = Errors & lifecycle, 2 = Verbose state decisions.
+    $options:
+    - 0: Off
+    - 1: Errors and lifecycle
+    - 2: Verbose (state reasons)
+  $name: Diagnostics
 */
 // ==/WindhawkModSettings==
 
-#include <windhawk_utils.h>
 #include <windows.h>
 #include <commctrl.h>
 #include <dwmapi.h>
 
+#include <windhawk_utils.h>
+
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <cwchar>
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
+#ifndef EVENT_OBJECT_CLOAKED
+#define EVENT_OBJECT_CLOAKED 0x8017
+#endif
+#ifndef EVENT_OBJECT_UNCLOAKED
+#define EVENT_OBJECT_UNCLOAKED 0x8018
+#endif
+
 // ---------------------------------------------------------------------------
-// Undocumented SetWindowCompositionAttribute definitions
+// Undocumented SetWindowCompositionAttribute
 // ---------------------------------------------------------------------------
 
 enum ACCENT_STATE : int {
@@ -187,999 +310,1460 @@ enum ACCENT_STATE : int {
     ACCENT_ENABLE_TRANSPARENTGRADIENT = 2,
     ACCENT_ENABLE_BLURBEHIND = 3,
     ACCENT_ENABLE_ACRYLICBLURBEHIND = 4,
-    ACCENT_ENABLE_HOSTBACKDROP = 5,
-    ACCENT_INVALID_STATE = 6
 };
 
 struct ACCENT_POLICY {
-    ACCENT_STATE AccentState;
+    int AccentState;
     DWORD AccentFlags;
     DWORD GradientColor;  // 0xAABBGGRR
     DWORD AnimationId;
 };
 
-enum WINDOWCOMPOSITIONATTRIB : int {
-    WCA_ACCENT_POLICY = 19
-};
-
 struct WINDOWCOMPOSITIONATTRIBDATA {
-    WINDOWCOMPOSITIONATTRIB Attrib;
+    int Attrib;  // 19 = WCA_ACCENT_POLICY
     PVOID pvData;
     SIZE_T cbData;
 };
 
 using PFN_SetWindowCompositionAttribute = BOOL(WINAPI*)(HWND, WINDOWCOMPOSITIONATTRIBDATA*);
-
-static PFN_SetWindowCompositionAttribute g_SetWindowCompositionAttribute = nullptr;
+static PFN_SetWindowCompositionAttribute g_swca = nullptr;
 
 // ---------------------------------------------------------------------------
-// Configuration & State structures
+// Types
 // ---------------------------------------------------------------------------
 
-enum class AppearanceMode {
-    Normal,
-    Clear,
-    Blur,
-    Acrylic,
-    Opaque
-};
+enum class Mode { Normal, Clear, Blur, Acrylic, Opaque };
+enum class Preset { Custom, Glass, DarkDock, MinimalClear, Accent };
+enum class AppTrigger { Foreground, Maximized };
 
 struct StateStyle {
     bool enabled = true;
-    AppearanceMode mode = AppearanceMode::Normal;
-    COLORREF rgb = RGB(30, 30, 46);  // BGR internal Windows COLORREF
-    uint8_t opacity = 140;
-    bool colorHasAlpha = false;
-    uint8_t colorAlpha = 255;
+    Mode mode = Mode::Acrylic;
+    COLORREF rgb = RGB(30, 30, 46);
+    uint8_t alpha = 140;  // final alpha (hex alpha if given, else the opacity setting)
 };
 
-struct ModSettings {
+struct Settings {
+    Preset preset = Preset::Custom;
+
     StateStyle defaultState;
     StateStyle maximizedState;
     StateStyle startMenuState;
     StateStyle taskViewSearchState;
 
+    // Transitions
+    bool transitionsEnabled = false;
+    int transitionMs = 150;
+
+    // Per-app rules
+    bool perAppEnabled = false;
+    std::vector<std::wstring> perAppList;
+    AppTrigger perAppTrigger = AppTrigger::Foreground;
+    StateStyle perAppStyle;
+
+    // Theme & schedule
+    bool useSystemTheme = false;
+    COLORREF lightTintRgb = RGB(240, 240, 245);
+    COLORREF darkTintRgb = RGB(30, 30, 46);
+    bool useSchedule = false;
+    int dayStartHour = 7;
+    int nightStartHour = 19;
+    StateStyle nightStyle;
+
+    // Accent color
+    bool useAccentColor = false;
+    int accentBrightness = 0;  // -100..100
+    int accentSaturation = 0;  // -100..100
+
+    // Modern look
     bool hideBackgroundOnly = false;
-    int cornerRadius = 0;
+    int radius = 0;
+    bool floating = false;
+    int insetX = 10;
+    int insetY = 4;
 
-    bool enableFloating = false;
-    int marginHorizontal = 10;
-    int marginBottom = 6;
-
-    bool enableBorder = false;
+    bool border = false;
     COLORREF borderRgb = RGB(255, 255, 255);
     uint8_t borderAlpha = 64;
     int borderThickness = 1;
+    bool gradientBorder = false;
+    COLORREF borderRgb2 = RGB(137, 180, 250);
+    uint8_t borderAlpha2 = 64;
+    int gradientAngle = 90;
+
+    bool shadow = false;
+    COLORREF shadowRgb = RGB(0, 0, 0);
+    uint8_t shadowAlpha = 90;
+    int shadowSpread = 6;
+
+    bool autoContrast = false;
+
+    // Tweaks
+    bool hideShowDesktop = false;
+
+    // Diagnostics
+    int logLevel = 1;  // 0=off, 1=errors/lifecycle, 2=verbose
 };
 
-struct TaskbarWindowInfo {
-    HWND hwnd = nullptr;
-    RECT originalRect{};
-    bool hasOriginalRect = false;
-    bool isSubclassed = false;
-    HMONITOR lastMonitor = nullptr;
-    int lastWidth = 0;
-    int lastHeight = 0;
-    bool isPrimary = false;
+struct ShapeKey {
+    int w = 0, h = 0, ix = 0, iy = 0, r = 0;
+    bool operator==(const ShapeKey& o) const {
+        return w == o.w && h == o.h && ix == o.ix && iy == o.iy && r == o.r;
+    }
 };
 
-static constexpr UINT_PTR kSubclassId = 0x57313054;  // 'W10T'
-static constexpr UINT WM_APP_REFRESH_STYLE = WM_APP + 0x412;
-static constexpr UINT WM_APP_UNSUBCLASS = WM_APP + 0x413;
+struct OverlayKey {
+    int w = 0, h = 0, r = 0, thick = 0;
+    bool border = false, gradient = false, shadow = false;
+    COLORREF rgb1 = 0, rgb2 = 0, shadowRgb = 0;
+    uint8_t a1 = 0, a2 = 0, shadowAlpha = 0;
+    int angle = 0, spread = 0;
+    bool operator==(const OverlayKey& o) const {
+        return w == o.w && h == o.h && r == o.r && thick == o.thick &&
+               border == o.border && gradient == o.gradient && shadow == o.shadow &&
+               rgb1 == o.rgb1 && rgb2 == o.rgb2 && shadowRgb == o.shadowRgb &&
+               a1 == o.a1 && a2 == o.a2 && shadowAlpha == o.shadowAlpha &&
+               angle == o.angle && spread == o.spread;
+    }
+};
 
-static std::mutex g_mutex;
-static ModSettings g_settings;
-static std::unordered_map<HWND, TaskbarWindowInfo> g_taskbars;
+static constexpr UINT_PTR kAnimTimerId = 0x5731;
+static constexpr UINT kAnimIntervalMs = 16;
 
+// Everything in here is touched only on the taskbar's own thread.
+struct TaskbarInfo {
+    StateStyle style;
+    StateStyle animFrom;
+    StateStyle animTo;
+    DWORD animStartTick = 0;
+    bool animating = false;
+
+    bool hasStyle = false;
+    bool busy = false;  // re-entrancy guard
+    bool hasApplied = false;
+    Mode appliedMode = Mode::Normal;
+    bool hasRegion = false;
+    ShapeKey regionKey;
+    HWND overlay = nullptr;
+    bool hasOverlayKey = false;
+    OverlayKey overlayKey;
+    bool overlayTopmost = false;
+    bool showDesktopHidden = false;
+    const wchar_t* lastReason = L"";
+};
+
+// ---------------------------------------------------------------------------
+// Globals
+// ---------------------------------------------------------------------------
+
+static std::mutex g_mutex;  // guards g_settings and g_taskbars (the map, not the infos)
+static Settings g_settings;
+static std::unordered_map<HWND, TaskbarInfo*> g_taskbars;
 static std::atomic<bool> g_uninitializing{false};
-static HANDLE g_workerThread = nullptr;
-static DWORD g_workerThreadId = 0;
-static HWINEVENTHOOK g_foregroundHook = nullptr;
-static HWINEVENTHOOK g_locationHook = nullptr;
-static UINT g_taskbarCreatedMsg = 0;
-static std::atomic<DWORD> g_pendingRefreshTick{0};
+static std::atomic<int> g_logLevel{1};
+
+static UINT g_msgRefresh = 0;
+static UINT g_msgCleanup = 0;
+
+static HANDLE g_worker = nullptr;
+static DWORD g_workerId = 0;
+
+static int imin(int a, int b) { return a < b ? a : b; }
+static int imax(int a, int b) { return a > b ? a : b; }
+static int iclamp(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static float fclamp01(float v) { return v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
 
 // ---------------------------------------------------------------------------
-// Parsing helpers
+// Color / Registry helpers
 // ---------------------------------------------------------------------------
 
-static AppearanceMode ParseMode(PCWSTR str) {
-    if (!str) {
-        return AppearanceMode::Normal;
-    }
-    if (_wcsicmp(str, L"clear") == 0) {
-        return AppearanceMode::Clear;
-    }
-    if (_wcsicmp(str, L"blur") == 0) {
-        return AppearanceMode::Blur;
-    }
-    if (_wcsicmp(str, L"acrylic") == 0) {
-        return AppearanceMode::Acrylic;
-    }
-    if (_wcsicmp(str, L"opaque") == 0) {
-        return AppearanceMode::Opaque;
-    }
-    return AppearanceMode::Normal;
+static bool ReadDwordRegistry(HKEY root, const wchar_t* subKey, const wchar_t* valueName,
+                              DWORD* out) {
+    if (!out) return false;
+    DWORD size = sizeof(DWORD);
+    DWORD type = 0;
+    LONG rc = RegGetValueW(root, subKey, valueName, RRF_RT_REG_DWORD, &type, out, &size);
+    return rc == ERROR_SUCCESS;
 }
 
-static bool ParseHexColor(PCWSTR str, COLORREF* outRgb, uint8_t* outAlpha, bool* outHasAlpha) {
-    if (!str || !outRgb) {
+static bool IsSystemLightTheme() {
+    DWORD val = 0;
+    if (ReadDwordRegistry(HKEY_CURRENT_USER,
+                          L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                          L"SystemUsesLightTheme", &val)) {
+        return val != 0;
+    }
+    return false;
+}
+
+static bool ReadWindowsAccentColor(COLORREF* outRgb) {
+    DWORD val = 0;
+    if (!ReadDwordRegistry(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM",
+                           L"ColorizationColor", &val)) {
         return false;
     }
+    // ColorizationColor is 0xAARRGGBB.
+    *outRgb = RGB((val >> 16) & 0xFF, (val >> 8) & 0xFF, val & 0xFF);
+    return true;
+}
 
-    // Skip whitespace and optional '#' or '0x'
-    while (*str == L' ' || *str == L'\t') {
-        str++;
+static COLORREF AdjustRgbSatBright(COLORREF rgb, int satOffset, int brightOffset) {
+    float r = GetRValue(rgb) / 255.f;
+    float g = GetGValue(rgb) / 255.f;
+    float b = GetBValue(rgb) / 255.f;
+
+    float maxC = std::max({r, g, b});
+    float minC = std::min({r, g, b});
+    float delta = maxC - minC;
+
+    float h = 0.f;
+    float s = 0.f;
+    float l = (maxC + minC) * 0.5f;
+
+    if (delta > 0.0001f) {
+        s = l > 0.5f ? delta / (2.f - maxC - minC) : delta / (maxC + minC);
+        if (maxC == r) h = (g - b) / delta + (g < b ? 6.f : 0.f);
+        else if (maxC == g) h = (b - r) / delta + 2.f;
+        else h = (r - g) / delta + 4.f;
+        h /= 6.f;
     }
+
+    s = fclamp01(s + satOffset / 100.f);
+    l = fclamp01(l + brightOffset / 100.f);
+
+    auto hueToRgb = [](float p, float q, float t) {
+        if (t < 0.f) t += 1.f;
+        if (t > 1.f) t -= 1.f;
+        if (t < 1.f / 6.f) return p + (q - p) * 6.f * t;
+        if (t < 1.f / 2.f) return q;
+        if (t < 2.f / 3.f) return p + (q - p) * (2.f / 3.f - t) * 6.f;
+        return p;
+    };
+
+    if (s < 0.0001f) {
+        r = g = b = l;
+    } else {
+        float q = l < 0.5f ? l * (1.f + s) : l + s - l * s;
+        float p = 2.f * l - q;
+        r = hueToRgb(p, q, h + 1.f / 3.f);
+        g = hueToRgb(p, q, h);
+        b = hueToRgb(p, q, h - 1.f / 3.f);
+    }
+
+    return RGB(static_cast<uint8_t>(r * 255.f + 0.5f),
+               static_cast<uint8_t>(g * 255.f + 0.5f),
+               static_cast<uint8_t>(b * 255.f + 0.5f));
+}
+
+static COLORREF LerpColor(COLORREF a, COLORREF b, float t) {
+    t = fclamp01(t);
+    int r = static_cast<int>(GetRValue(a) + (GetRValue(b) - GetRValue(a)) * t + 0.5f);
+    int g = static_cast<int>(GetGValue(a) + (GetGValue(b) - GetGValue(a)) * t + 0.5f);
+    int bl = static_cast<int>(GetBValue(a) + (GetBValue(b) - GetBValue(a)) * t + 0.5f);
+    return RGB(iclamp(r, 0, 255), iclamp(g, 0, 255), iclamp(bl, 0, 255));
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+static Mode ParseMode(PCWSTR s) {
+    if (!s) return Mode::Normal;
+    if (_wcsicmp(s, L"clear") == 0) return Mode::Clear;
+    if (_wcsicmp(s, L"blur") == 0) return Mode::Blur;
+    if (_wcsicmp(s, L"acrylic") == 0) return Mode::Acrylic;
+    if (_wcsicmp(s, L"opaque") == 0) return Mode::Opaque;
+    return Mode::Normal;
+}
+
+static Preset ParsePreset(PCWSTR s) {
+    if (!s) return Preset::Custom;
+    if (_wcsicmp(s, L"glass") == 0) return Preset::Glass;
+    if (_wcsicmp(s, L"darkDock") == 0) return Preset::DarkDock;
+    if (_wcsicmp(s, L"minimalClear") == 0) return Preset::MinimalClear;
+    if (_wcsicmp(s, L"accent") == 0) return Preset::Accent;
+    return Preset::Custom;
+}
+
+// Accepts "#RRGGBB", "#AARRGGBB" (with or without '#' / "0x").
+static bool ParseHexColor(PCWSTR str, COLORREF* rgb, uint8_t* alpha, bool* hasAlpha) {
+    if (!str || !rgb) return false;
+    while (*str == L' ' || *str == L'\t') str++;
     if (*str == L'#') {
         str++;
     } else if (str[0] == L'0' && (str[1] == L'x' || str[1] == L'X')) {
         str += 2;
     }
-
     size_t len = wcslen(str);
-    while (len > 0 && (str[len - 1] == L' ' || str[len - 1] == L'\t')) {
-        len--;
-    }
-
-    if (len != 6 && len != 8) {
-        return false;
-    }
+    while (len > 0 && (str[len - 1] == L' ' || str[len - 1] == L'\t')) len--;
+    if (len != 6 && len != 8) return false;
 
     uint32_t value = 0;
     for (size_t i = 0; i < len; i++) {
         wchar_t c = str[i];
-        uint32_t digit = 0;
-        if (c >= L'0' && c <= L'9') {
-            digit = c - L'0';
-        } else if (c >= L'a' && c <= L'f') {
-            digit = 10 + (c - L'a');
-        } else if (c >= L'A' && c <= L'F') {
-            digit = 10 + (c - L'A');
-        } else {
-            return false;
-        }
-        value = (value << 4) | digit;
+        uint32_t d;
+        if (c >= L'0' && c <= L'9') d = c - L'0';
+        else if (c >= L'a' && c <= L'f') d = 10 + (c - L'a');
+        else if (c >= L'A' && c <= L'F') d = 10 + (c - L'A');
+        else return false;
+        value = (value << 4) | d;
     }
 
     uint8_t a = 255;
-    uint8_t r = 0;
-    uint8_t g = 0;
-    uint8_t b = 0;
-    bool hasAlpha = false;
-
-    if (len == 8) {
-        a = static_cast<uint8_t>((value >> 24) & 0xFF);
-        r = static_cast<uint8_t>((value >> 16) & 0xFF);
-        g = static_cast<uint8_t>((value >> 8) & 0xFF);
-        b = static_cast<uint8_t>(value & 0xFF);
-        hasAlpha = true;
-    } else {
-        r = static_cast<uint8_t>((value >> 16) & 0xFF);
-        g = static_cast<uint8_t>((value >> 8) & 0xFF);
-        b = static_cast<uint8_t>(value & 0xFF);
-    }
-
-    *outRgb = RGB(r, g, b);
-    if (outAlpha) {
-        *outAlpha = a;
-    }
-    if (outHasAlpha) {
-        *outHasAlpha = hasAlpha;
-    }
+    if (len == 8) a = static_cast<uint8_t>((value >> 24) & 0xFF);
+    *rgb = RGB((value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF);
+    if (alpha) *alpha = a;
+    if (hasAlpha) *hasAlpha = (len == 8);
     return true;
 }
 
-static uint8_t ClampByte(int v) {
-    if (v < 0) return 0;
-    if (v > 255) return 255;
-    return static_cast<uint8_t>(v);
-}
+static void LoadStyle(StateStyle& st, const wchar_t* prefix, bool hasToggle) {
+    const std::wstring base(prefix);
 
-static DWORD MakeAbgrColor(COLORREF rgb, uint8_t alpha) {
-    uint8_t r = GetRValue(rgb);
-    uint8_t g = GetGValue(rgb);
-    uint8_t b = GetBValue(rgb);
-    return (static_cast<DWORD>(alpha) << 24) |
-           (static_cast<DWORD>(b) << 16) |
-           (static_cast<DWORD>(g) << 8) |
-           static_cast<DWORD>(r);
-}
+    st.enabled = hasToggle ? (Wh_GetIntSetting((base + L".enabled").c_str()) != 0) : true;
 
-static void LoadStateSettings(StateStyle& state, PCWSTR prefix, bool hasEnabledToggle) {
-    wchar_t key[128];
-
-    if (hasEnabledToggle) {
-        swprintf_s(key, L"%s.enabled", prefix);
-        state.enabled = Wh_GetIntSetting(key) != 0;
-    } else {
-        state.enabled = true;
-    }
-
-    swprintf_s(key, L"%s.mode", prefix);
-    PCWSTR modeStr = Wh_GetStringSetting(key);
-    state.mode = ParseMode(modeStr);
+    PCWSTR modeStr = Wh_GetStringSetting((base + L".mode").c_str());
+    st.mode = ParseMode(modeStr);
     Wh_FreeStringSetting(modeStr);
 
-    swprintf_s(key, L"%s.tintColor", prefix);
-    PCWSTR colorStr = Wh_GetStringSetting(key);
-    if (!ParseHexColor(colorStr, &state.rgb, &state.colorAlpha, &state.colorHasAlpha)) {
-        Wh_Log(L"Invalid color string for %s: '%s', using fallback.", key, colorStr ? colorStr : L"(null)");
-        state.rgb = RGB(30, 30, 46);
-        state.colorHasAlpha = false;
-        state.colorAlpha = 255;
+    const uint8_t opacity =
+        static_cast<uint8_t>(iclamp(Wh_GetIntSetting((base + L".opacity").c_str()), 0, 255));
+
+    PCWSTR colorStr = Wh_GetStringSetting((base + L".tintColor").c_str());
+    uint8_t hexAlpha = 255;
+    bool hasAlpha = false;
+    if (!ParseHexColor(colorStr, &st.rgb, &hexAlpha, &hasAlpha)) {
+        if (g_logLevel.load() >= 1) {
+            Wh_Log(L"Invalid tint color for %s, using fallback", prefix);
+        }
+        st.rgb = RGB(30, 30, 46);
+        hasAlpha = false;
     }
     Wh_FreeStringSetting(colorStr);
 
-    swprintf_s(key, L"%s.opacity", prefix);
-    state.opacity = ClampByte(Wh_GetIntSetting(key));
+    st.alpha = hasAlpha ? hexAlpha : opacity;
+}
+
+static std::vector<std::wstring> ParseProcessList(PCWSTR raw) {
+    std::vector<std::wstring> list;
+    if (!raw) return list;
+    std::wstring current;
+    for (const wchar_t* p = raw; ; ++p) {
+        if (*p == L',' || *p == L';' || *p == L'\0') {
+            while (!current.empty() && (current.front() == L' ' || current.front() == L'\t'))
+                current.erase(current.begin());
+            while (!current.empty() && (current.back() == L' ' || current.back() == L'\t'))
+                current.pop_back();
+            if (!current.empty()) list.push_back(current);
+            current.clear();
+            if (*p == L'\0') break;
+        } else {
+            current.push_back(*p);
+        }
+    }
+    return list;
+}
+
+static void ApplyPresetDefaults(Settings& s) {
+    switch (s.preset) {
+        case Preset::Glass:
+            s.defaultState.mode = Mode::Acrylic;
+            s.defaultState.rgb = RGB(28, 32, 48);
+            s.defaultState.alpha = 110;
+            s.floating = false;
+            s.radius = 0;
+            s.border = true;
+            s.borderRgb = RGB(255, 255, 255);
+            s.borderAlpha = 50;
+            s.borderThickness = 1;
+            break;
+        case Preset::DarkDock:
+            s.defaultState.mode = Mode::Acrylic;
+            s.defaultState.rgb = RGB(18, 18, 28);
+            s.defaultState.alpha = 200;
+            s.floating = true;
+            s.insetX = 12;
+            s.insetY = 4;
+            s.radius = 10;
+            s.border = true;
+            s.borderRgb = RGB(255, 255, 255);
+            s.borderAlpha = 45;
+            s.borderThickness = 1;
+            s.shadow = true;
+            s.shadowRgb = RGB(0, 0, 0);
+            s.shadowAlpha = 90;
+            s.shadowSpread = 6;
+            break;
+        case Preset::MinimalClear:
+            s.defaultState.mode = Mode::Clear;
+            s.defaultState.alpha = 0;
+            s.floating = false;
+            s.radius = 0;
+            s.border = false;
+            s.shadow = false;
+            break;
+        case Preset::Accent:
+            s.useAccentColor = true;
+            s.defaultState.mode = Mode::Acrylic;
+            s.defaultState.alpha = 155;
+            s.border = true;
+            s.borderAlpha = 60;
+            break;
+        case Preset::Custom:
+            break;
+    }
 }
 
 static void LoadSettings() {
-    ModSettings s;
-    LoadStateSettings(s.defaultState, L"defaultState", false);
-    LoadStateSettings(s.maximizedState, L"maximizedState", true);
-    LoadStateSettings(s.startMenuState, L"startMenuState", true);
-    LoadStateSettings(s.taskViewSearchState, L"taskViewSearchState", true);
+    Settings s;
+
+    s.logLevel = iclamp(Wh_GetIntSetting(L"diagnostics.logLevel"), 0, 2);
+    g_logLevel.store(s.logLevel);
+
+    PCWSTR presetStr = Wh_GetStringSetting(L"preset");
+    s.preset = ParsePreset(presetStr);
+    Wh_FreeStringSetting(presetStr);
+
+    LoadStyle(s.defaultState, L"defaultState", false);
+    LoadStyle(s.maximizedState, L"maximizedState", true);
+    LoadStyle(s.startMenuState, L"startMenuState", true);
+    LoadStyle(s.taskViewSearchState, L"taskViewSearchState", true);
+
+    s.transitionsEnabled = Wh_GetIntSetting(L"transitions.enabled") != 0;
+    s.transitionMs = iclamp(Wh_GetIntSetting(L"transitions.durationMs"), 50, 1000);
+
+    s.perAppEnabled = Wh_GetIntSetting(L"perAppRules.enabled") != 0;
+    PCWSTR appsStr = Wh_GetStringSetting(L"perAppRules.apps");
+    s.perAppList = ParseProcessList(appsStr);
+    Wh_FreeStringSetting(appsStr);
+    PCWSTR trigStr = Wh_GetStringSetting(L"perAppRules.trigger");
+    s.perAppTrigger = (trigStr && _wcsicmp(trigStr, L"maximized") == 0) ? AppTrigger::Maximized
+                                                                        : AppTrigger::Foreground;
+    Wh_FreeStringSetting(trigStr);
+    LoadStyle(s.perAppStyle, L"perAppRules", false);
+
+    s.useSystemTheme = Wh_GetIntSetting(L"themeAndSchedule.useSystemTheme") != 0;
+    {
+        PCWSTR lc = Wh_GetStringSetting(L"themeAndSchedule.lightTintColor");
+        if (!ParseHexColor(lc, &s.lightTintRgb, nullptr, nullptr)) s.lightTintRgb = RGB(240, 240, 245);
+        Wh_FreeStringSetting(lc);
+
+        PCWSTR dc = Wh_GetStringSetting(L"themeAndSchedule.darkTintColor");
+        if (!ParseHexColor(dc, &s.darkTintRgb, nullptr, nullptr)) s.darkTintRgb = RGB(30, 30, 46);
+        Wh_FreeStringSetting(dc);
+    }
+    s.useSchedule = Wh_GetIntSetting(L"themeAndSchedule.useSchedule") != 0;
+    s.dayStartHour = iclamp(Wh_GetIntSetting(L"themeAndSchedule.dayStartHour"), 0, 23);
+    s.nightStartHour = iclamp(Wh_GetIntSetting(L"themeAndSchedule.nightStartHour"), 0, 23);
+    {
+        PCWSTR nm = Wh_GetStringSetting(L"themeAndSchedule.nightMode");
+        s.nightStyle.mode = ParseMode(nm);
+        Wh_FreeStringSetting(nm);
+
+        uint8_t nOpacity = static_cast<uint8_t>(
+            iclamp(Wh_GetIntSetting(L"themeAndSchedule.nightOpacity"), 0, 255));
+        PCWSTR nc = Wh_GetStringSetting(L"themeAndSchedule.nightTintColor");
+        uint8_t na = 255;
+        bool hasA = false;
+        if (!ParseHexColor(nc, &s.nightStyle.rgb, &na, &hasA)) s.nightStyle.rgb = RGB(14, 14, 24);
+        Wh_FreeStringSetting(nc);
+        s.nightStyle.alpha = hasA ? na : nOpacity;
+    }
+
+    s.useAccentColor = Wh_GetIntSetting(L"accentColor.enabled") != 0;
+    s.accentBrightness = iclamp(Wh_GetIntSetting(L"accentColor.brightnessOffset"), -100, 100);
+    s.accentSaturation = iclamp(Wh_GetIntSetting(L"accentColor.saturationOffset"), -100, 100);
 
     s.hideBackgroundOnly = Wh_GetIntSetting(L"appearance.hideBackgroundOnly") != 0;
+    s.radius = iclamp(Wh_GetIntSetting(L"appearance.cornerRadius"), 0, 64);
+    s.floating = Wh_GetIntSetting(L"appearance.enableFloating") != 0;
+    s.insetX = iclamp(Wh_GetIntSetting(L"appearance.insetX"), 0, 200);
+    s.insetY = iclamp(Wh_GetIntSetting(L"appearance.insetY"), 0, 60);
+    s.border = Wh_GetIntSetting(L"appearance.enableBorder") != 0;
+    s.borderThickness = iclamp(Wh_GetIntSetting(L"appearance.borderThickness"), 1, 8);
 
-    int radius = Wh_GetIntSetting(L"appearance.cornerRadius");
-    s.cornerRadius = radius < 0 ? 0 : (radius > 64 ? 64 : radius);
-
-    s.enableFloating = Wh_GetIntSetting(L"appearance.enableFloating") != 0;
-    s.marginHorizontal = Wh_GetIntSetting(L"appearance.marginHorizontal");
-    if (s.marginHorizontal < 0) s.marginHorizontal = 0;
-    if (s.marginHorizontal > 200) s.marginHorizontal = 200;
-
-    s.marginBottom = Wh_GetIntSetting(L"appearance.marginBottom");
-    if (s.marginBottom < 0) s.marginBottom = 0;
-    if (s.marginBottom > 100) s.marginBottom = 100;
-
-    s.enableBorder = Wh_GetIntSetting(L"appearance.enableBorder") != 0;
-
-    PCWSTR borderColorStr = Wh_GetStringSetting(L"appearance.borderColor");
-    bool hasAlpha = false;
-    if (!ParseHexColor(borderColorStr, &s.borderRgb, &s.borderAlpha, &hasAlpha)) {
-        s.borderRgb = RGB(255, 255, 255);
-        s.borderAlpha = 64;
-    } else if (!hasAlpha) {
-        s.borderAlpha = 180;
+    {
+        PCWSTR bc = Wh_GetStringSetting(L"appearance.borderColor");
+        bool hasAlpha = false;
+        uint8_t a = 255;
+        if (!ParseHexColor(bc, &s.borderRgb, &a, &hasAlpha)) {
+            s.borderRgb = RGB(255, 255, 255);
+            s.borderAlpha = 64;
+        } else {
+            s.borderAlpha = hasAlpha ? a : 180;
+        }
+        Wh_FreeStringSetting(bc);
     }
-    Wh_FreeStringSetting(borderColorStr);
 
-    int thickness = Wh_GetIntSetting(L"appearance.borderThickness");
-    s.borderThickness = thickness < 1 ? 1 : (thickness > 8 ? 8 : thickness);
+    s.gradientBorder = Wh_GetIntSetting(L"appearance.gradientBorder") != 0;
+    {
+        PCWSTR bc2 = Wh_GetStringSetting(L"appearance.borderColor2");
+        bool hasAlpha = false;
+        uint8_t a = 255;
+        if (!ParseHexColor(bc2, &s.borderRgb2, &a, &hasAlpha)) {
+            s.borderRgb2 = RGB(137, 180, 250);
+            s.borderAlpha2 = 64;
+        } else {
+            s.borderAlpha2 = hasAlpha ? a : 180;
+        }
+        Wh_FreeStringSetting(bc2);
+    }
+    s.gradientAngle = Wh_GetIntSetting(L"appearance.gradientAngle") % 360;
+    if (s.gradientAngle < 0) s.gradientAngle += 360;
+
+    s.shadow = Wh_GetIntSetting(L"appearance.enableShadow") != 0;
+    {
+        PCWSTR sc = Wh_GetStringSetting(L"appearance.shadowColor");
+        if (!ParseHexColor(sc, &s.shadowRgb, nullptr, nullptr)) s.shadowRgb = RGB(0, 0, 0);
+        Wh_FreeStringSetting(sc);
+    }
+    s.shadowAlpha = static_cast<uint8_t>(iclamp(Wh_GetIntSetting(L"appearance.shadowOpacity"), 0, 255));
+    s.shadowSpread = iclamp(Wh_GetIntSetting(L"appearance.shadowSpread"), 1, 20);
+    s.autoContrast = Wh_GetIntSetting(L"appearance.autoContrast") != 0;
+
+    s.hideShowDesktop = Wh_GetIntSetting(L"tweaks.hideShowDesktop") != 0;
+
+    if (s.preset != Preset::Custom) {
+        ApplyPresetDefaults(s);
+    }
 
     std::lock_guard<std::mutex> lock(g_mutex);
     g_settings = s;
+}
+
+static Settings GetSettings() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_settings;
 }
 
 // ---------------------------------------------------------------------------
 // Dynamic state detection
 // ---------------------------------------------------------------------------
 
-static bool IsShellOverlayWindow(HWND hwnd, bool* outIsStart, bool* outIsTaskViewOrSearch) {
-    if (!hwnd || !IsWindowVisible(hwnd)) {
-        return false;
+enum class Overlay { None, Start, Search, TaskView };
+
+static bool GetProcessBaseName(DWORD pid, wchar_t* out, size_t cap) {
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return false;
+    wchar_t path[MAX_PATH];
+    DWORD len = MAX_PATH;
+    BOOL ok = QueryFullProcessImageNameW(h, 0, path, &len);
+    CloseHandle(h);
+    if (!ok) return false;
+    const wchar_t* name = wcsrchr(path, L'\\');
+    name = name ? name + 1 : path;
+    wcsncpy(out, name, cap - 1);
+    out[cap - 1] = L'\0';
+    return true;
+}
+
+static bool MatchesAppList(const wchar_t* exe, const std::vector<std::wstring>& list) {
+    if (!exe || !*exe) return false;
+    for (const auto& item : list) {
+        if (_wcsicmp(exe, item.c_str()) == 0) return true;
     }
-
-    wchar_t className[128] = {};
-    if (GetClassNameW(hwnd, className, ARRAYSIZE(className)) == 0) {
-        return false;
-    }
-
-    if (wcscmp(className, L"Windows.UI.Core.CoreWindow") == 0) {
-        wchar_t title[128] = {};
-        GetWindowTextW(hwnd, title, ARRAYSIZE(title));
-
-        if (_wcsicmp(title, L"Start") == 0 ||
-            _wcsicmp(title, L"Jump List") == 0) {
-            if (outIsStart) *outIsStart = true;
-            return true;
-        }
-        if (_wcsicmp(title, L"Search") == 0 ||
-            _wcsicmp(title, L"Cortana") == 0 ||
-            _wcsicmp(title, L"Task View") == 0) {
-            if (outIsTaskViewOrSearch) *outIsTaskViewOrSearch = true;
-            return true;
-        }
-    } else if (wcscmp(className, L"MultitaskingViewFrame") == 0 ||
-               wcscmp(className, L"Windows.Internal.Shell.TabProxyWindow") == 0) {
-        if (outIsTaskViewOrSearch) *outIsTaskViewOrSearch = true;
-        return true;
-    }
-
     return false;
 }
 
-struct MaximizedEnumData {
-    HMONITOR targetMonitor;
+// Process names are language independent, unlike window titles.
+static Overlay ClassifyForeground(wchar_t* outExe, size_t outExeCap) {
+    if (outExe && outExeCap > 0) outExe[0] = L'\0';
+    HWND fg = GetForegroundWindow();
+    if (!fg) return Overlay::None;
+
+    wchar_t cls[64] = {};
+    GetClassNameW(fg, cls, ARRAYSIZE(cls));
+    if (wcscmp(cls, L"MultitaskingViewFrame") == 0) return Overlay::TaskView;
+
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    if (!pid || pid == GetCurrentProcessId()) return Overlay::None;
+
+    wchar_t exe[MAX_PATH] = {};
+    if (!GetProcessBaseName(pid, exe, ARRAYSIZE(exe))) return Overlay::None;
+    if (outExe && outExeCap > 0) {
+        wcsncpy(outExe, exe, outExeCap - 1);
+        outExe[outExeCap - 1] = L'\0';
+    }
+
+    if (_wcsicmp(exe, L"StartMenuExperienceHost.exe") == 0) return Overlay::Start;
+    if (_wcsicmp(exe, L"SearchApp.exe") == 0 || _wcsicmp(exe, L"SearchHost.exe") == 0 ||
+        _wcsicmp(exe, L"SearchUI.exe") == 0) {
+        return Overlay::Search;
+    }
+    return Overlay::None;
+}
+
+struct MaxEnumData {
+    HMONITOR monitor;
     bool found;
+    bool matchAppList;
+    const std::vector<std::wstring>* apps;
 };
 
-static BOOL CALLBACK EnumMaximizedWindowsProc(HWND hwnd, LPARAM lParam) {
-    auto* data = reinterpret_cast<MaximizedEnumData*>(lParam);
-    if (!hwnd || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
-        return TRUE;
-    }
+static BOOL CALLBACK EnumMaximizedProc(HWND hwnd, LPARAM lParam) {
+    auto* d = reinterpret_cast<MaxEnumData*>(lParam);
+    if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || !IsZoomed(hwnd)) return TRUE;
+    if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) return TRUE;
 
-    if (!IsZoomed(hwnd)) {
-        return TRUE;
-    }
-
-    LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    if (exStyle & WS_EX_TOOLWINDOW) {
-        return TRUE;
-    }
-
-    // Ignore cloaked windows (UWP suspended windows, other virtual desktops)
     BOOL cloaked = FALSE;
-    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked) {
+    if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) &&
+        cloaked) {
+        return TRUE;
+    }
+    if (MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != d->monitor) return TRUE;
+
+    wchar_t cls[64] = {};
+    GetClassNameW(hwnd, cls, ARRAYSIZE(cls));
+    if (wcscmp(cls, L"Progman") == 0 || wcscmp(cls, L"WorkerW") == 0 ||
+        wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
         return TRUE;
     }
 
-    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-    if (mon == data->targetMonitor) {
-        wchar_t className[64] = {};
-        GetClassNameW(hwnd, className, ARRAYSIZE(className));
-        if (wcscmp(className, L"Progman") != 0 &&
-            wcscmp(className, L"WorkerW") != 0 &&
-            wcscmp(className, L"Shell_TrayWnd") != 0 &&
-            wcscmp(className, L"Shell_SecondaryTrayWnd") != 0) {
-            data->found = true;
+    if (d->matchAppList && d->apps) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        wchar_t exe[MAX_PATH] = {};
+        if (pid && GetProcessBaseName(pid, exe, ARRAYSIZE(exe)) &&
+            MatchesAppList(exe, *d->apps)) {
+            d->found = true;
             return FALSE;
         }
+        return TRUE;
     }
-    return TRUE;
+
+    d->found = true;
+    return FALSE;
 }
 
-static bool IsAnyWindowMaximizedOnMonitor(HMONITOR monitor) {
-    if (!monitor) {
-        return false;
+static bool IsNightTime(const Settings& s) {
+    SYSTEMTIME st{};
+    GetLocalTime(&st);
+    int h = st.wHour;
+    if (s.nightStartHour > s.dayStartHour) {
+        return h >= s.nightStartHour || h < s.dayStartHour;
     }
-    MaximizedEnumData data{monitor, false};
-    EnumWindows(EnumMaximizedWindowsProc, reinterpret_cast<LPARAM>(&data));
-    return data.found;
+    return h >= s.nightStartHour && h < s.dayStartHour;
 }
 
-static StateStyle ResolveEffectiveStyle(HWND taskbarHwnd, const ModSettings& settings) {
-    if (settings.hideBackgroundOnly) {
-        StateStyle clearStyle;
-        clearStyle.mode = AppearanceMode::Clear;
-        clearStyle.rgb = RGB(0, 0, 0);
-        clearStyle.opacity = 0;
-        return clearStyle;
+static StateStyle ResolveStyle(HWND taskbar, const Settings& s, const wchar_t** outReason) {
+    if (s.hideBackgroundOnly) {
+        if (outReason) *outReason = L"hideBackgroundOnly";
+        StateStyle clear;
+        clear.mode = Mode::Clear;
+        clear.alpha = 0;
+        return clear;
     }
 
-    HWND fg = GetForegroundWindow();
-    bool isStart = false;
-    bool isTaskViewOrSearch = false;
+    wchar_t fgExe[MAX_PATH] = {};
+    Overlay ov = ClassifyForeground(fgExe, ARRAYSIZE(fgExe));
 
-    if (fg && IsShellOverlayWindow(fg, &isStart, &isTaskViewOrSearch)) {
-        if (isStart && settings.startMenuState.enabled) {
-            return settings.startMenuState;
+    switch (ov) {
+        case Overlay::Start:
+            if (s.startMenuState.enabled) {
+                if (outReason) *outReason = L"startMenu";
+                return s.startMenuState;
+            }
+            break;
+        case Overlay::Search:
+        case Overlay::TaskView:
+            if (s.taskViewSearchState.enabled) {
+                if (outReason) *outReason = L"taskView/search";
+                return s.taskViewSearchState;
+            }
+            break;
+        default:
+            break;
+    }
+
+    if (s.perAppEnabled && !s.perAppList.empty()) {
+        if (s.perAppTrigger == AppTrigger::Foreground && MatchesAppList(fgExe, s.perAppList)) {
+            if (outReason) *outReason = L"perApp(foreground)";
+            return s.perAppStyle;
         }
-        if (isTaskViewOrSearch && settings.taskViewSearchState.enabled) {
-            return settings.taskViewSearchState;
+        if (s.perAppTrigger == AppTrigger::Maximized) {
+            MaxEnumData d{MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), false, true,
+                          &s.perAppList};
+            EnumWindows(EnumMaximizedProc, reinterpret_cast<LPARAM>(&d));
+            if (d.found) {
+                if (outReason) *outReason = L"perApp(maximized)";
+                return s.perAppStyle;
+            }
         }
     }
 
-    if (settings.maximizedState.enabled) {
-        HMONITOR mon = MonitorFromWindow(taskbarHwnd, MONITOR_DEFAULTTONEAREST);
-        if (IsAnyWindowMaximizedOnMonitor(mon)) {
-            return settings.maximizedState;
+    if (s.maximizedState.enabled) {
+        MaxEnumData d{MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), false, false, nullptr};
+        EnumWindows(EnumMaximizedProc, reinterpret_cast<LPARAM>(&d));
+        if (d.found) {
+            if (outReason) *outReason = L"maximized";
+            return s.maximizedState;
         }
     }
 
-    return settings.defaultState;
+    StateStyle st = s.defaultState;
+    const wchar_t* reason = L"default";
+
+    if (s.useSchedule && IsNightTime(s)) {
+        st = s.nightStyle;
+        reason = L"schedule(night)";
+    } else if (s.useSystemTheme) {
+        st.rgb = IsSystemLightTheme() ? s.lightTintRgb : s.darkTintRgb;
+        reason = IsSystemLightTheme() ? L"theme(light)" : L"theme(dark)";
+    }
+
+    if (s.useAccentColor) {
+        COLORREF accent = st.rgb;
+        if (ReadWindowsAccentColor(&accent)) {
+            st.rgb = AdjustRgbSatBright(accent, s.accentSaturation, s.accentBrightness);
+            reason = L"accentColor";
+        }
+    }
+
+    if (s.autoContrast && (st.mode == Mode::Clear || st.mode == Mode::Blur)) {
+        bool light = IsSystemLightTheme();
+        st.rgb = AdjustRgbSatBright(st.rgb, 0, light ? 15 : -15);
+    }
+
+    if (outReason) *outReason = reason;
+    return st;
 }
 
 // ---------------------------------------------------------------------------
-// Accent / Geometry / Border application
+// Applying the look (all of this runs on the taskbar thread)
 // ---------------------------------------------------------------------------
 
-static void ApplyAccentPolicy(HWND hwnd, const StateStyle& style) {
-    if (!g_SetWindowCompositionAttribute || !hwnd || !IsWindow(hwnd)) {
-        return;
-    }
+static DWORD MakeAbgr(COLORREF rgb, uint8_t a) {
+    return (static_cast<DWORD>(a) << 24) | (static_cast<DWORD>(GetBValue(rgb)) << 16) |
+           (static_cast<DWORD>(GetGValue(rgb)) << 8) | static_cast<DWORD>(GetRValue(rgb));
+}
 
-    ACCENT_POLICY policy{};
-    policy.AccentFlags = 2;  // Draw all borders / standard flag used by TranslucentTB
-    policy.AnimationId = 0;
-
-    switch (style.mode) {
-        case AppearanceMode::Normal:
-            policy.AccentState = ACCENT_DISABLED;
-            policy.GradientColor = 0;
-            policy.AccentFlags = 0;
-            break;
-
-        case AppearanceMode::Clear:
-            policy.AccentState = ACCENT_ENABLE_TRANSPARENTGRADIENT;
-            policy.GradientColor = 0x00000000;
-            break;
-
-        case AppearanceMode::Blur:
-            policy.AccentState = ACCENT_ENABLE_BLURBEHIND;
-            policy.GradientColor = MakeAbgrColor(style.rgb, style.opacity);
-            break;
-
-        case AppearanceMode::Acrylic:
-            policy.AccentState = ACCENT_ENABLE_ACRYLICBLURBEHIND;
-            // On Windows 10, alpha == 0 with ACRYLICBLURBEHIND can fall back to opaque/glitchy.
-            policy.GradientColor = MakeAbgrColor(style.rgb, style.opacity == 0 ? 1 : style.opacity);
-            break;
-
-        case AppearanceMode::Opaque:
-            policy.AccentState = ACCENT_ENABLE_GRADIENT;
-            policy.GradientColor = MakeAbgrColor(style.rgb, 255);
-            break;
-    }
-
+static void SetAccent(HWND hwnd, const ACCENT_POLICY& policy) {
+    ACCENT_POLICY p = policy;
     WINDOWCOMPOSITIONATTRIBDATA data{};
-    data.Attrib = WCA_ACCENT_POLICY;
-    data.pvData = &policy;
-    data.cbData = sizeof(policy);
-
-    if (!g_SetWindowCompositionAttribute(hwnd, &data)) {
-        Wh_Log(L"SetWindowCompositionAttribute failed for hwnd %p (err=%lu)", hwnd, GetLastError());
+    data.Attrib = 19;
+    data.pvData = &p;
+    data.cbData = sizeof(p);
+    if (!g_swca(hwnd, &data) && g_logLevel.load() >= 1) {
+        Wh_Log(L"SetWindowCompositionAttribute failed (err=%lu)", GetLastError());
     }
 }
 
-static void ResetAccentPolicy(HWND hwnd) {
-    if (!g_SetWindowCompositionAttribute || !hwnd || !IsWindow(hwnd)) {
-        return;
+static void ApplyAccent(HWND hwnd, TaskbarInfo& info, const StateStyle& st) {
+    if (!g_swca) return;
+
+    ACCENT_POLICY p{};
+    p.AccentFlags = 2;
+    switch (st.mode) {
+        case Mode::Normal:
+            p.AccentState = ACCENT_DISABLED;
+            p.AccentFlags = 0;
+            break;
+        case Mode::Clear:
+            p.AccentState = ACCENT_ENABLE_TRANSPARENTGRADIENT;
+            p.GradientColor = 0;
+            break;
+        case Mode::Blur:
+            p.AccentState = ACCENT_ENABLE_BLURBEHIND;
+            p.GradientColor = MakeAbgr(st.rgb, st.alpha);
+            break;
+        case Mode::Acrylic:
+            p.AccentState = ACCENT_ENABLE_ACRYLICBLURBEHIND;
+            // Alpha 0 with acrylic can glitch on Windows 10.
+            p.GradientColor = MakeAbgr(st.rgb, st.alpha == 0 ? 1 : st.alpha);
+            break;
+        case Mode::Opaque:
+            p.AccentState = ACCENT_ENABLE_GRADIENT;
+            p.GradientColor = MakeAbgr(st.rgb, 255);
+            break;
     }
+    SetAccent(hwnd, p);
 
-    ACCENT_POLICY policy{};
-    policy.AccentState = ACCENT_DISABLED;
-    policy.AccentFlags = 0;
-    policy.GradientColor = 0;
-    policy.AnimationId = 0;
+    const bool leavingStyled = info.hasApplied && info.appliedMode != Mode::Normal;
+    info.hasApplied = true;
+    info.appliedMode = st.mode;
 
-    WINDOWCOMPOSITIONATTRIBDATA data{};
-    data.Attrib = WCA_ACCENT_POLICY;
-    data.pvData = &policy;
-    data.cbData = sizeof(policy);
-
-    g_SetWindowCompositionAttribute(hwnd, &data);
-}
-
-static void ApplyCornerRadius(HWND hwnd, int radius) {
-    if (!hwnd || !IsWindow(hwnd)) {
-        return;
-    }
-
-    if (radius <= 0) {
-        SetWindowRgn(hwnd, nullptr, TRUE);
-        return;
-    }
-
-    RECT rc{};
-    if (!GetWindowRect(hwnd, &rc)) {
-        return;
-    }
-
-    int w = rc.right - rc.left;
-    int h = rc.bottom - rc.top;
-    if (w <= 0 || h <= 0) {
-        return;
-    }
-
-    int diameter = radius * 2;
-    HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, diameter, diameter);
-    if (!rgn) {
-        Wh_Log(L"CreateRoundRectRgn failed for hwnd %p", hwnd);
-        return;
-    }
-
-    // SetWindowRgn takes ownership of rgn on success.
-    if (!SetWindowRgn(hwnd, rgn, TRUE)) {
-        DeleteObject(rgn);
-        Wh_Log(L"SetWindowRgn failed for hwnd %p", hwnd);
+    if (st.mode == Mode::Normal && leavingStyled) {
+        SendMessageW(hwnd, WM_THEMECHANGED, 0, 0);
     }
 }
 
-static void ApplyFloatingMargins(HWND hwnd, TaskbarWindowInfo& info, const ModSettings& settings) {
-    if (!hwnd || !IsWindow(hwnd)) {
-        return;
-    }
+static void DestroyOverlay(TaskbarInfo& info) {
+    if (info.overlay && IsWindow(info.overlay)) DestroyWindow(info.overlay);
+    info.overlay = nullptr;
+    info.hasOverlayKey = false;
+}
 
-    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{};
-    mi.cbSize = sizeof(mi);
-    if (!GetMonitorInfoW(mon, &mi)) {
-        return;
-    }
+static void ApplyTweaks(HWND taskbar, TaskbarInfo& info, const Settings& s) {
+    HWND tray = FindWindowExW(taskbar, nullptr, L"TrayNotifyWnd", nullptr);
+    if (!tray) return;
+    HWND showDesktop = FindWindowExW(tray, nullptr, L"TrayShowDesktopButtonWClass", nullptr);
+    if (!showDesktop) return;
 
-    RECT curRect{};
-    if (!GetWindowRect(hwnd, &curRect)) {
-        return;
-    }
-
-    if (!info.hasOriginalRect || info.lastMonitor != mon) {
-        info.originalRect = curRect;
-        info.lastMonitor = mon;
-        info.hasOriginalRect = true;
-    }
-
-    if (!settings.enableFloating) {
-        // Restore original position/size if we previously moved it.
-        if (info.hasOriginalRect &&
-            (curRect.left != info.originalRect.left ||
-             curRect.top != info.originalRect.top ||
-             curRect.right != info.originalRect.right ||
-             curRect.bottom != info.originalRect.bottom)) {
-            int origW = info.originalRect.right - info.originalRect.left;
-            int origH = info.originalRect.bottom - info.originalRect.top;
-            SetWindowPos(hwnd, nullptr,
-                         info.originalRect.left, info.originalRect.top,
-                         origW, origH,
-                         SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    if (s.hideShowDesktop) {
+        if (!info.showDesktopHidden) {
+            ShowWindow(showDesktop, SW_HIDE);
+            info.showDesktopHidden = true;
         }
-        return;
-    }
-
-    const RECT& monRect = mi.rcMonitor;
-    int origW = info.originalRect.right - info.originalRect.left;
-    int origH = info.originalRect.bottom - info.originalRect.top;
-
-    // Detect horizontal vs vertical taskbar orientation.
-    bool isHorizontal = origW >= origH;
-
-    int targetX = info.originalRect.left;
-    int targetY = info.originalRect.top;
-    int targetW = origW;
-    int targetH = origH;
-
-    if (isHorizontal) {
-        int maxHInset = (origW - 200) / 2;
-        int hInset = settings.marginHorizontal < maxHInset ? settings.marginHorizontal : (maxHInset > 0 ? maxHInset : 0);
-        targetX = monRect.left + hInset;
-        targetW = (monRect.right - monRect.left) - (hInset * 2);
-
-        bool atBottom = info.originalRect.bottom >= monRect.bottom - 4;
-        if (atBottom) {
-            targetY = monRect.bottom - origH - settings.marginBottom;
-        } else {
-            targetY = monRect.top + settings.marginBottom;
-        }
-    } else {
-        int maxVInset = (origH - 200) / 2;
-        int vInset = settings.marginHorizontal < maxVInset ? settings.marginHorizontal : (maxVInset > 0 ? maxVInset : 0);
-        targetY = monRect.top + vInset;
-        targetH = (monRect.bottom - monRect.top) - (vInset * 2);
-
-        bool atRight = info.originalRect.right >= monRect.right - 4;
-        if (atRight) {
-            targetX = monRect.right - origW - settings.marginBottom;
-        } else {
-            targetX = monRect.left + settings.marginBottom;
-        }
-    }
-
-    if (curRect.left != targetX || curRect.top != targetY ||
-        (curRect.right - curRect.left) != targetW ||
-        (curRect.bottom - curRect.top) != targetH) {
-        SetWindowPos(hwnd, nullptr,
-                     targetX, targetY, targetW, targetH,
-                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    } else if (info.showDesktopHidden) {
+        ShowWindow(showDesktop, SW_SHOW);
+        info.showDesktopHidden = false;
     }
 }
 
-static void DrawTaskbarBorder(HWND hwnd, const ModSettings& settings) {
-    if (!settings.enableBorder || !hwnd || !IsWindow(hwnd)) {
-        return;
-    }
+// Draws an anti-aliased rounded-rect ring (solid or 2-color gradient) and
+// optional soft outer shadow/glow into a premultiplied BGRA bitmap.
+static bool RenderOverlay(HWND overlay, int x, int y, int w, int h, int radius,
+                          const OverlayKey& k) {
+    HDC screen = GetDC(nullptr);
+    if (!screen) return false;
+    HDC mem = CreateCompatibleDC(screen);
 
-    RECT rc{};
-    if (!GetClientRect(hwnd, &rc)) {
-        return;
-    }
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;  // top-down
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
 
-    int w = rc.right - rc.left;
-    int h = rc.bottom - rc.top;
-    if (w <= 0 || h <= 0) {
-        return;
-    }
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
 
-    HDC hdc = GetWindowDC(hwnd);
-    if (!hdc) {
-        return;
-    }
+    bool ok = false;
+    if (mem && bmp && bits) {
+        auto* px = static_cast<uint32_t*>(bits);
+        const float fw = static_cast<float>(w), fh = static_cast<float>(h);
+        const float pad = k.shadow ? static_cast<float>(k.spread) : 0.f;
+        const float pw = fw - pad * 2.f, ph = fh - pad * 2.f;
+        const float fr = static_cast<float>(radius);
+        const float ft = static_cast<float>(k.thick);
+        const float hx = pw * 0.5f - fr, hy = ph * 0.5f - fr;
 
-    // Simple alpha-blended solid brush along the top edge (or full border if rounded).
-    HPEN pen = CreatePen(PS_SOLID, settings.borderThickness, settings.borderRgb);
-    if (pen) {
-        HGDIOBJ oldPen = SelectObject(hdc, pen);
-        HGDIOBJ oldBrush = SelectObject(hdc, GetStockObject(NULL_BRUSH));
+        const float r1 = GetRValue(k.rgb1), g1 = GetGValue(k.rgb1), b1 = GetBValue(k.rgb1);
+        const float r2 = GetRValue(k.rgb2), g2 = GetGValue(k.rgb2), b2 = GetBValue(k.rgb2);
+        const float a1 = k.a1 / 255.f, a2 = k.a2 / 255.f;
 
-        if (settings.cornerRadius > 0) {
-            int diameter = settings.cornerRadius * 2;
-            RoundRect(hdc, 0, 0, w, h, diameter, diameter);
-        } else {
-            int y = settings.borderThickness / 2;
-            MoveToEx(hdc, 0, y, nullptr);
-            LineTo(hdc, w, y);
+        const float sr = GetRValue(k.shadowRgb), sg = GetGValue(k.shadowRgb), sb = GetBValue(k.shadowRgb);
+        const float sa = k.shadowAlpha / 255.f;
+        const float invSpread = k.spread > 0 ? (1.f / static_cast<float>(k.spread)) : 0.f;
+
+        const float rad = static_cast<float>(k.angle) * 3.14159265f / 180.f;
+        const float dirX = std::cos(rad), dirY = std::sin(rad);
+        const float projSpan = (std::fabs(dirX) * fw + std::fabs(dirY) * fh) * 0.5f;
+        const float invSpan = projSpan > 0.001f ? (1.f / (2.f * projSpan)) : 0.f;
+
+        for (int j = 0; j < h; j++) {
+            const float cy = static_cast<float>(j) + 0.5f - fh * 0.5f;
+            const float qy = std::fabs(cy) - hy;
+            for (int i = 0; i < w; i++) {
+                const float cx = static_cast<float>(i) + 0.5f - fw * 0.5f;
+                const float qx = std::fabs(cx) - hx;
+                const float ox = qx > 0.f ? qx : 0.f, oy = qy > 0.f ? qy : 0.f;
+                const float inside = (qx > qy ? qx : qy);
+                const float d =
+                    std::sqrt(ox * ox + oy * oy) + (inside < 0.f ? inside : 0.f) - fr;
+
+                float outA = 0.f, outR = 0.f, outG = 0.f, outB = 0.f;
+
+                // Soft outer shadow/glow (d > 0)
+                if (k.shadow && d > 0.f && d < static_cast<float>(k.spread)) {
+                    float falloff = 1.f - d * invSpread;
+                    falloff *= falloff;  // smooth quadratic fade
+                    float sha = falloff * sa;
+                    outA = sha;
+                    outR = sr * sha;
+                    outG = sg * sha;
+                    outB = sb * sha;
+                }
+
+                // Anti-aliased border ring
+                if (k.border) {
+                    const float ringCov = fclamp01(0.5f - d) - fclamp01(0.5f - (d + ft));
+                    if (ringCov > 0.f) {
+                        float t = 0.f;
+                        if (k.gradient) {
+                            t = fclamp01((cx * dirX + cy * dirY + projSpan) * invSpan);
+                        }
+                        const float ba = ringCov * (a1 + (a2 - a1) * t);
+                        const float br = (r1 + (r2 - r1) * t) * ba;
+                        const float bg = (g1 + (g2 - g1) * t) * ba;
+                        const float bb = (b1 + (b2 - b1) * t) * ba;
+
+                        // Premultiplied src-over composite
+                        const float invBa = 1.f - ba;
+                        outR = br + outR * invBa;
+                        outG = bg + outG * invBa;
+                        outB = bb + outB * invBa;
+                        outA = ba + outA * invBa;
+                    }
+                }
+
+                const uint32_t ua = static_cast<uint32_t>(fclamp01(outA) * 255.f + 0.5f);
+                const uint32_t ur = static_cast<uint32_t>(outR + 0.5f);
+                const uint32_t ug = static_cast<uint32_t>(outG + 0.5f);
+                const uint32_t ub = static_cast<uint32_t>(outB + 0.5f);
+                px[j * w + i] = (ua << 24) | (ur << 16) | (ug << 8) | ub;
+            }
         }
 
-        SelectObject(hdc, oldBrush);
-        SelectObject(hdc, oldPen);
-        DeleteObject(pen);
+        HGDIOBJ old = SelectObject(mem, bmp);
+        POINT dst{x, y};
+        SIZE size{w, h};
+        POINT src{0, 0};
+        BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        ok = UpdateLayeredWindow(overlay, screen, &dst, &size, mem, &src, 0, &bf, ULW_ALPHA) != 0;
+        SelectObject(mem, old);
     }
 
-    ReleaseDC(hwnd, hdc);
+    if (bmp) DeleteObject(bmp);
+    if (mem) DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    return ok;
 }
 
-static void ApplyAllToTaskbar(HWND hwnd) {
-    if (g_uninitializing.load() || !hwnd || !IsWindow(hwnd)) {
+static void ApplyOverlay(HWND owner, TaskbarInfo& info, const Settings& s, int x, int y, int w,
+                         int h, int r) {
+    if (!s.border && !s.shadow) {
+        DestroyOverlay(info);
         return;
     }
 
-    ModSettings settings;
-    TaskbarWindowInfo infoCopy;
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        settings = g_settings;
-        auto it = g_taskbars.find(hwnd);
-        if (it == g_taskbars.end()) {
+    if (!IsWindowVisible(owner)) {
+        if (info.overlay && IsWindow(info.overlay)) ShowWindow(info.overlay, SW_HIDE);
+        return;
+    }
+
+    const int pad = s.shadow ? s.shadowSpread : 0;
+    const int ox = x - pad;
+    const int oy = y - pad;
+    const int ow = w + pad * 2;
+    const int oh = h + pad * 2;
+
+    const bool topmost = (GetWindowLongPtrW(owner, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+    bool created = false;
+
+    if (!info.overlay || !IsWindow(info.overlay)) {
+        info.overlay = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"Static",
+            L"", WS_POPUP, ox, oy, ow, oh, owner, nullptr, GetModuleHandleW(nullptr), nullptr);
+        info.hasOverlayKey = false;
+        created = true;
+        if (!info.overlay) {
+            if (g_logLevel.load() >= 1) {
+                Wh_Log(L"Failed to create overlay window (err=%lu)", GetLastError());
+            }
             return;
         }
-        ApplyFloatingMargins(hwnd, it->second, settings);
-        infoCopy = it->second;
     }
 
-    StateStyle effective = ResolveEffectiveStyle(hwnd, settings);
-    ApplyAccentPolicy(hwnd, effective);
-    ApplyCornerRadius(hwnd, settings.cornerRadius);
-    if (settings.enableBorder) {
-        DrawTaskbarBorder(hwnd, settings);
+    OverlayKey key;
+    key.w = ow;
+    key.h = oh;
+    key.r = r;
+    key.thick = imin(s.borderThickness, imax(1, imin(w, h) / 2));
+    key.border = s.border;
+    key.gradient = s.gradientBorder;
+    key.shadow = s.shadow;
+    key.rgb1 = s.borderRgb;
+    key.rgb2 = s.borderRgb2;
+    key.shadowRgb = s.shadowRgb;
+    key.a1 = s.borderAlpha;
+    key.a2 = s.borderAlpha2;
+    key.shadowAlpha = s.shadowAlpha;
+    key.angle = s.gradientAngle;
+    key.spread = s.shadowSpread;
+
+    if (!info.hasOverlayKey || !(key == info.overlayKey)) {
+        if (RenderOverlay(info.overlay, ox, oy, ow, oh, r, key)) {
+            info.overlayKey = key;
+            info.hasOverlayKey = true;
+        }
     }
+
+    UINT flags = SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+    HWND insertAfter = nullptr;
+    if (created || topmost != info.overlayTopmost) {
+        insertAfter = topmost ? HWND_TOPMOST : HWND_NOTOPMOST;
+        info.overlayTopmost = topmost;
+    } else {
+        flags |= SWP_NOZORDER;
+    }
+    SetWindowPos(info.overlay, insertAfter, ox, oy, 0, 0, flags);
 }
 
-static void RestoreTaskbarWindow(HWND hwnd, const TaskbarWindowInfo& info) {
-    if (!hwnd || !IsWindow(hwnd)) {
+static void ApplyShape(HWND hwnd, TaskbarInfo& info, const Settings& s) {
+    RECT wr{};
+    if (!GetWindowRect(hwnd, &wr)) return;
+    const int w = wr.right - wr.left;
+    const int h = wr.bottom - wr.top;
+    if (w <= 0 || h <= 0) return;
+
+    if (!s.floating && s.radius <= 0 && !s.shadow && !s.border) {
+        if (info.hasRegion) {
+            SetWindowRgn(hwnd, nullptr, TRUE);
+            info.hasRegion = false;
+        }
+        DestroyOverlay(info);
         return;
     }
 
-    ResetAccentPolicy(hwnd);
-    SetWindowRgn(hwnd, nullptr, TRUE);
+    int ix = s.floating ? s.insetX : 0;
+    int iy = s.floating ? s.insetY : 0;
+    ix = imin(ix, imax(0, (w - 64) / 2));
+    iy = imin(iy, imax(0, (h - 16) / 2));
+    const int pw = w - 2 * ix;
+    const int ph = h - 2 * iy;
+    const int r = imin(s.radius, imin(pw, ph) / 2);
 
-    if (info.hasOriginalRect) {
-        int origW = info.originalRect.right - info.originalRect.left;
-        int origH = info.originalRect.bottom - info.originalRect.top;
-        SetWindowPos(hwnd, nullptr,
-                     info.originalRect.left, info.originalRect.top,
-                     origW, origH,
-                     SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    ShapeKey key;
+    key.w = w;
+    key.h = h;
+    key.ix = ix;
+    key.iy = iy;
+    key.r = r;
+
+    if (!s.floating && s.radius <= 0) {
+        if (info.hasRegion) {
+            SetWindowRgn(hwnd, nullptr, TRUE);
+            info.hasRegion = false;
+        }
+    } else if (!info.hasRegion || !(key == info.regionKey)) {
+        HRGN rgn = r > 0 ? CreateRoundRectRgn(ix, iy, ix + pw + 1, iy + ph + 1, r * 2, r * 2)
+                         : CreateRectRgn(ix, iy, ix + pw, iy + ph);
+        if (rgn) {
+            if (SetWindowRgn(hwnd, rgn, TRUE)) {
+                info.hasRegion = true;
+                info.regionKey = key;
+            } else {
+                DeleteObject(rgn);
+                if (g_logLevel.load() >= 1) Wh_Log(L"SetWindowRgn failed");
+            }
+        }
     }
 
-    RedrawWindow(hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+    ApplyOverlay(hwnd, info, s, wr.left + ix, wr.top + iy, pw, ph, r);
+}
+
+static void StopAnimTimer(HWND hwnd, TaskbarInfo& info) {
+    if (info.animating) {
+        KillTimer(hwnd, kAnimTimerId);
+        info.animating = false;
+    }
+}
+
+static void StepAnimation(HWND hwnd, TaskbarInfo& info) {
+    const Settings s = GetSettings();
+    DWORD elapsed = GetTickCount() - info.animStartTick;
+    float t = s.transitionMs > 0 ? static_cast<float>(elapsed) / static_cast<float>(s.transitionMs) : 1.f;
+    if (t >= 1.f) {
+        info.style = info.animTo;
+        ApplyAccent(hwnd, info, info.style);
+        StopAnimTimer(hwnd, info);
+        return;
+    }
+    // Ease-out quadratic
+    float e = 1.f - (1.f - t) * (1.f - t);
+    StateStyle cur = info.animTo;
+    cur.rgb = LerpColor(info.animFrom.rgb, info.animTo.rgb, e);
+    cur.alpha = static_cast<uint8_t>(
+        iclamp(static_cast<int>(info.animFrom.alpha +
+                                (info.animTo.alpha - info.animFrom.alpha) * e + 0.5f),
+               0, 255));
+    ApplyAccent(hwnd, info, cur);
+}
+
+// recompute = true re-evaluates the dynamic state.
+static void Refresh(HWND hwnd, TaskbarInfo& info, bool recompute, bool accent) {
+    if (g_uninitializing.load() || info.busy || !IsWindow(hwnd)) return;
+    info.busy = true;
+
+    const Settings s = GetSettings();
+    if (recompute || !info.hasStyle) {
+        const wchar_t* reason = L"default";
+        StateStyle next = ResolveStyle(hwnd, s, &reason);
+
+        if (g_logLevel.load() >= 2 && info.lastReason != reason) {
+            Wh_Log(L"Taskbar %p -> state '%s' (mode=%d, alpha=%u)", hwnd, reason,
+                   static_cast<int>(next.mode), static_cast<unsigned>(next.alpha));
+            info.lastReason = reason;
+        }
+
+        const bool changed = !info.hasStyle || next.mode != info.style.mode ||
+                             next.rgb != info.style.rgb || next.alpha != info.style.alpha;
+        if (s.transitionsEnabled && info.hasStyle && changed &&
+            next.mode != Mode::Normal && info.style.mode != Mode::Normal &&
+            next.mode != Mode::Clear) {
+            info.animFrom = info.style;
+            info.animTo = next;
+            info.animStartTick = GetTickCount();
+            if (!info.animating) {
+                SetTimer(hwnd, kAnimTimerId, kAnimIntervalMs, nullptr);
+                info.animating = true;
+            }
+            info.style = next;
+            accent = false;
+        } else {
+            StopAnimTimer(hwnd, info);
+            info.style = next;
+            info.hasStyle = true;
+            accent = true;
+        }
+    }
+
+    if (accent) ApplyAccent(hwnd, info, info.style);
+    ApplyShape(hwnd, info, s);
+    ApplyTweaks(hwnd, info, s);
+
+    info.busy = false;
+}
+
+static void Restore(HWND hwnd, TaskbarInfo& info) {
+    info.busy = true;
+    StopAnimTimer(hwnd, info);
+
+    // Restore Show desktop button if we hid it
+    if (info.showDesktopHidden) {
+        HWND tray = FindWindowExW(hwnd, nullptr, L"TrayNotifyWnd", nullptr);
+        HWND showDesktop = tray ? FindWindowExW(tray, nullptr, L"TrayShowDesktopButtonWClass", nullptr)
+                                : nullptr;
+        if (showDesktop) ShowWindow(showDesktop, SW_SHOW);
+        info.showDesktopHidden = false;
+    }
+
+    DestroyOverlay(info);
+    if (info.hasRegion) {
+        SetWindowRgn(hwnd, nullptr, TRUE);
+        info.hasRegion = false;
+    }
+    if (g_swca) {
+        ACCENT_POLICY p{};
+        p.AccentState = ACCENT_DISABLED;
+        SetAccent(hwnd, p);
+    }
+    SendMessageW(hwnd, WM_THEMECHANGED, 0, 0);
+    RedrawWindow(hwnd, nullptr, nullptr,
+                 RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 
 // ---------------------------------------------------------------------------
-// Subclass procedure (runs on the taskbar's owning thread)
+// Taskbar subclass (runs on the taskbar's thread)
 // ---------------------------------------------------------------------------
 
-static LRESULT CALLBACK TaskbarSubclassProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
+static LRESULT CALLBACK TaskbarSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam,
                                             UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
-    if (uMsg == WM_APP_UNSUBCLASS) {
-        RemoveWindowSubclass(hwnd, TaskbarSubclassProc, uIdSubclass);
-        std::lock_guard<std::mutex> lock(g_mutex);
-        auto it = g_taskbars.find(hwnd);
-        if (it != g_taskbars.end()) {
-            it->second.isSubclassed = false;
+    auto* info = reinterpret_cast<TaskbarInfo*>(dwRefData);
+
+    if (g_msgRefresh && uMsg == g_msgRefresh) {
+        if (info) Refresh(hWnd, *info, true, true);
+        return 0;
+    }
+    if (g_msgCleanup && uMsg == g_msgCleanup) {
+        if (info) Restore(hWnd, *info);
+        return 0;
+    }
+    if (uMsg == WM_TIMER && wParam == kAnimTimerId) {
+        if (info && !g_uninitializing.load()) StepAnimation(hWnd, *info);
+        return 0;
+    }
+
+    if (uMsg == WM_NCDESTROY) {
+        if (info) StopAnimTimer(hWnd, *info);
+        RemoveWindowSubclass(hWnd, TaskbarSubclassProc, uIdSubclass);
+        LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+
+        bool owned = false;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            auto it = g_taskbars.find(hWnd);
+            if (it != g_taskbars.end()) {
+                g_taskbars.erase(it);
+                owned = true;
+            }
         }
-        return 0;
-    }
-
-    if (uMsg == WM_APP_REFRESH_STYLE) {
-        ApplyAllToTaskbar(hwnd);
-        return 0;
-    }
-
-    if (g_taskbarCreatedMsg != 0 && uMsg == g_taskbarCreatedMsg) {
-        LRESULT res = DefSubclassProc(hwnd, uMsg, wParam, lParam);
-        ApplyAllToTaskbar(hwnd);
+        if (owned && info) {
+            DestroyOverlay(*info);
+            delete info;
+        }
         return res;
     }
 
-    LRESULT res = DefSubclassProc(hwnd, uMsg, wParam, lParam);
-
-    if (g_uninitializing.load()) {
-        return res;
-    }
+    LRESULT res = DefSubclassProc(hWnd, uMsg, wParam, lParam);
+    if (g_uninitializing.load() || !info) return res;
 
     switch (uMsg) {
         case WM_DWMCOMPOSITIONCHANGED:
         case WM_THEMECHANGED:
-        case WM_DISPLAYCHANGE:
         case WM_SETTINGCHANGE:
-            ApplyAllToTaskbar(hwnd);
+        case WM_DISPLAYCHANGE:
+            Refresh(hWnd, *info, false, true);
             break;
-
-        case WM_SIZE:
-        case WM_WINDOWPOSCHANGED: {
-            ModSettings settings;
-            {
-                std::lock_guard<std::mutex> lock(g_mutex);
-                settings = g_settings;
-            }
-            if (settings.cornerRadius > 0) {
-                ApplyCornerRadius(hwnd, settings.cornerRadius);
-            }
-            StateStyle effective = ResolveEffectiveStyle(hwnd, settings);
-            ApplyAccentPolicy(hwnd, effective);
+        case WM_WINDOWPOSCHANGED:
+            Refresh(hWnd, *info, false, false);
             break;
-        }
-
-        case WM_PAINT:
-        case WM_NCPAINT: {
-            ModSettings settings;
-            {
-                std::lock_guard<std::mutex> lock(g_mutex);
-                settings = g_settings;
-            }
-            if (settings.enableBorder) {
-                DrawTaskbarBorder(hwnd, settings);
-            }
-            break;
-        }
-
-        case WM_NCDESTROY: {
-            RemoveWindowSubclass(hwnd, TaskbarSubclassProc, uIdSubclass);
-            std::lock_guard<std::mutex> lock(g_mutex);
-            g_taskbars.erase(hwnd);
-            break;
-        }
     }
-
     return res;
 }
 
 // ---------------------------------------------------------------------------
-// Taskbar discovery & tracking
+// Taskbar discovery
 // ---------------------------------------------------------------------------
 
-static void TrackTaskbarWindow(HWND hwnd, bool isPrimary) {
-    if (!hwnd || !IsWindow(hwnd)) {
-        return;
-    }
+static void TrackTaskbar(HWND hwnd) {
+    if (g_uninitializing.load() || !hwnd) return;
 
-    bool needSubclass = false;
+    auto* info = new TaskbarInfo();
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        auto& info = g_taskbars[hwnd];
-        info.hwnd = hwnd;
-        info.isPrimary = isPrimary;
-        if (!info.hasOriginalRect) {
-            RECT rc{};
-            if (GetWindowRect(hwnd, &rc)) {
-                info.originalRect = rc;
-                info.lastMonitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                info.hasOriginalRect = true;
-            }
+        if (g_taskbars.count(hwnd)) {
+            delete info;
+            return;
         }
-        if (!info.isSubclassed) {
-            needSubclass = true;
-        }
+        g_taskbars[hwnd] = info;
     }
 
-    // SetWindowSubclass must be called on the window's owning thread.
-    if (needSubclass && GetWindowThreadProcessId(hwnd, nullptr) == GetCurrentThreadId()) {
-        if (SetWindowSubclass(hwnd, TaskbarSubclassProc, kSubclassId, 0)) {
-            std::lock_guard<std::mutex> lock(g_mutex);
-            auto it = g_taskbars.find(hwnd);
-            if (it != g_taskbars.end()) {
-                it->second.isSubclassed = true;
-            }
-        } else {
-            Wh_Log(L"SetWindowSubclass failed for hwnd %p", hwnd);
-        }
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(hwnd, TaskbarSubclassProc,
+                                                       reinterpret_cast<DWORD_PTR>(info))) {
+        if (g_logLevel.load() >= 1) Wh_Log(L"Failed to subclass taskbar window %p", hwnd);
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_taskbars.erase(hwnd);
+        delete info;
+        return;
     }
-
-    ApplyAllToTaskbar(hwnd);
+    PostMessageW(hwnd, g_msgRefresh, 0, 0);
 }
 
-static BOOL CALLBACK EnumSecondaryTaskbarsProc(HWND hwnd, LPARAM lParam) {
-    auto* found = reinterpret_cast<std::vector<HWND>*>(lParam);
-    wchar_t className[64] = {};
-    if (GetClassNameW(hwnd, className, ARRAYSIZE(className)) > 0) {
-        if (wcscmp(className, L"Shell_SecondaryTrayWnd") == 0) {
-            found->push_back(hwnd);
-        }
+static BOOL CALLBACK EnumTaskbarsProc(HWND hwnd, LPARAM) {
+    wchar_t cls[64] = {};
+    if (GetClassNameW(hwnd, cls, ARRAYSIZE(cls)) > 0 &&
+        wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
+        TrackTaskbar(hwnd);
     }
     return TRUE;
 }
 
-static void RefreshAllTaskbars() {
-    if (g_uninitializing.load()) {
-        return;
-    }
-
-    HWND primary = FindWindowW(L"Shell_TrayWnd", nullptr);
-    if (primary) {
-        TrackTaskbarWindow(primary, true);
-    }
-
-    std::vector<HWND> secondaries;
-    EnumWindows(EnumSecondaryTaskbarsProc, reinterpret_cast<LPARAM>(&secondaries));
-    for (HWND sec : secondaries) {
-        TrackTaskbarWindow(sec, false);
-    }
-
-    // Prune destroyed handles.
-    std::lock_guard<std::mutex> lock(g_mutex);
-    for (auto it = g_taskbars.begin(); it != g_taskbars.end();) {
-        if (!IsWindow(it->first)) {
-            it = g_taskbars.erase(it);
-        } else {
-            ++it;
-        }
-    }
+static void TrackExistingTaskbars() {
+    TrackTaskbar(FindWindowW(L"Shell_TrayWnd", nullptr));
+    EnumWindows(EnumTaskbarsProc, 0);
 }
 
-static void PostRefreshToAllTaskbars() {
-    std::vector<HWND> hwnds;
+static void PostRefreshAll() {
+    std::vector<HWND> list;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        for (const auto& kv : g_taskbars) {
-            hwnds.push_back(kv.first);
-        }
+        for (auto& kv : g_taskbars) list.push_back(kv.first);
     }
+    for (HWND h : list) PostMessageW(h, g_msgRefresh, 0, 0);
+}
 
-    for (HWND hwnd : hwnds) {
-        if (IsWindow(hwnd)) {
-            PostMessageW(hwnd, WM_APP_REFRESH_STYLE, 0, 0);
-        }
+using CreateWindowExW_t = decltype(&CreateWindowExW);
+static CreateWindowExW_t CreateWindowExW_Original = nullptr;
+
+static HWND WINAPI CreateWindowExW_Hook(DWORD exStyle, LPCWSTR cls, LPCWSTR name, DWORD style,
+                                        int x, int y, int w, int h, HWND parent, HMENU menu,
+                                        HINSTANCE inst, LPVOID param) {
+    HWND hwnd = CreateWindowExW_Original(exStyle, cls, name, style, x, y, w, h, parent, menu,
+                                         inst, param);
+    if (hwnd && cls && !IS_INTRESOURCE(cls) && !g_uninitializing.load() &&
+        (wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0)) {
+        TrackTaskbar(hwnd);
     }
+    return hwnd;
 }
 
 // ---------------------------------------------------------------------------
-// WinEventHook worker thread (no busy polling)
+// Worker thread: event driven, no polling
 // ---------------------------------------------------------------------------
 
-static void CALLBACK WinEventProc(HWINEVENTHOOK hWinEventHook, DWORD event, HWND hwnd,
-                                  LONG idObject, LONG idChild, DWORD dwEventThread,
-                                  DWORD dwmsEventTime) {
-    if (g_uninitializing.load()) {
-        return;
-    }
+static constexpr UINT kDebounceMs = 40;
+static UINT_PTR g_debounceTimer = 0;            // worker thread only
+static std::unordered_set<HWND> g_zoomedWindows;  // worker thread only
 
-    if (event == EVENT_SYSTEM_FOREGROUND) {
-        RefreshAllTaskbars();
-        return;
-    }
+static void ScheduleRefresh() {
+    if (!g_debounceTimer) g_debounceTimer = SetTimer(nullptr, 0, kDebounceMs, nullptr);
+}
 
-    if (event == EVENT_OBJECT_LOCATIONCHANGE && idObject == OBJID_WINDOW && hwnd) {
-        // Throttle rapid resize/move location events.
-        DWORD now = GetTickCount();
-        DWORD last = g_pendingRefreshTick.load();
-        if (now - last >= 100) {
-            g_pendingRefreshTick.store(now);
-            if (IsZoomed(hwnd) || IsIconic(hwnd)) {
-                RefreshAllTaskbars();
+static void CALLBACK WinEventProc(HWINEVENTHOOK, DWORD event, HWND hwnd, LONG idObject,
+                                  LONG idChild, DWORD, DWORD) {
+    if (g_uninitializing.load()) return;
+
+    switch (event) {
+        case EVENT_SYSTEM_FOREGROUND:
+        case EVENT_SYSTEM_MINIMIZESTART:
+        case EVENT_SYSTEM_MINIMIZEEND:
+            ScheduleRefresh();
+            break;
+
+        case EVENT_OBJECT_CLOAKED:
+        case EVENT_OBJECT_UNCLOAKED:
+            if (idObject == OBJID_WINDOW) ScheduleRefresh();
+            break;
+
+        case EVENT_OBJECT_DESTROY:
+            if (idObject == OBJID_WINDOW && hwnd && g_zoomedWindows.erase(hwnd)) {
+                ScheduleRefresh();
             }
+            break;
+
+        case EVENT_OBJECT_LOCATIONCHANGE: {
+            if (idObject != OBJID_WINDOW || idChild != CHILDID_SELF || !hwnd) break;
+            if (GetAncestor(hwnd, GA_ROOT) != hwnd) break;
+            const bool zoomed = IsZoomed(hwnd) != 0;
+            const bool was = g_zoomedWindows.count(hwnd) != 0;
+            if (zoomed != was) {
+                if (zoomed) g_zoomedWindows.insert(hwnd);
+                else g_zoomedWindows.erase(hwnd);
+                ScheduleRefresh();
+            }
+            break;
         }
     }
 }
 
-static DWORD WINAPI WorkerThreadProc(LPVOID lpParam) {
-    MSG msg{};
-    // Force message queue creation before signaling.
+static DWORD WINAPI WorkerThreadProc(LPVOID param) {
+    HANDLE ready = static_cast<HANDLE>(param);
+    MSG msg;
     PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
 
-    g_foregroundHook = SetWinEventHook(
-        EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
-        nullptr, WinEventProc, 0, 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    if (!g_foregroundHook) {
-        Wh_Log(L"Failed to install EVENT_SYSTEM_FOREGROUND WinEventHook (err=%lu)", GetLastError());
-    }
-
-    g_locationHook = SetWinEventHook(
-        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
-        nullptr, WinEventProc, 0, 0,
-        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
-    if (!g_locationHook) {
-        Wh_Log(L"Failed to install EVENT_OBJECT_LOCATIONCHANGE WinEventHook (err=%lu)", GetLastError());
-    }
-
-    RefreshAllTaskbars();
+    const DWORD flags = WINEVENT_OUTOFCONTEXT;
+    HWINEVENTHOOK hooks[5] = {
+        SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, WinEventProc,
+                        0, 0, flags),
+        SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND, nullptr,
+                        WinEventProc, 0, 0, flags),
+        SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_DESTROY, nullptr, WinEventProc, 0, 0,
+                        flags),
+        SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+                        WinEventProc, 0, 0, flags),
+        SetWinEventHook(EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, nullptr, WinEventProc, 0,
+                        0, flags),
+    };
+    SetEvent(ready);
 
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == WM_APP_REFRESH_STYLE) {
-            RefreshAllTaskbars();
+        if (msg.message == WM_TIMER && msg.hwnd == nullptr && g_debounceTimer &&
+            msg.wParam == g_debounceTimer) {
+            KillTimer(nullptr, g_debounceTimer);
+            g_debounceTimer = 0;
+            PostRefreshAll();
+            continue;
         }
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
 
-    if (g_foregroundHook) {
-        UnhookWinEvent(g_foregroundHook);
-        g_foregroundHook = nullptr;
+    if (g_debounceTimer) {
+        KillTimer(nullptr, g_debounceTimer);
+        g_debounceTimer = 0;
     }
-    if (g_locationHook) {
-        UnhookWinEvent(g_locationHook);
-        g_locationHook = nullptr;
+    for (HWINEVENTHOOK h : hooks) {
+        if (h) UnhookWinEvent(h);
     }
-
+    g_zoomedWindows.clear();
     return 0;
 }
 
+static bool StartWorker() {
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!ready) return false;
+
+    g_worker = CreateThread(nullptr, 0, WorkerThreadProc, ready, 0, &g_workerId);
+    if (!g_worker) {
+        CloseHandle(ready);
+        return false;
+    }
+    WaitForSingleObject(ready, 3000);
+    CloseHandle(ready);
+    return true;
+}
+
+static void StopWorker() {
+    if (!g_worker) return;
+    PostThreadMessageW(g_workerId, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_worker, 5000);
+    CloseHandle(g_worker);
+    g_worker = nullptr;
+    g_workerId = 0;
+}
+
 // ---------------------------------------------------------------------------
-// Windhawk Mod Lifecycle
+// Windhawk entry points
 // ---------------------------------------------------------------------------
+
+static DWORD GetWindowsBuild() {
+    using RtlGetVersion_t = LONG(WINAPI*)(OSVERSIONINFOW*);
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    if (!ntdll) return 0;
+    auto fn = reinterpret_cast<RtlGetVersion_t>(
+        reinterpret_cast<void*>(GetProcAddress(ntdll, "RtlGetVersion")));
+    if (!fn) return 0;
+    OSVERSIONINFOW vi{};
+    vi.dwOSVersionInfoSize = sizeof(vi);
+    return fn(&vi) == 0 ? vi.dwBuildNumber : 0;
+}
 
 BOOL Wh_ModInit() {
-    Wh_Log(L"Initializing Windows 10 Taskbar Styler v1.0.0");
+    const DWORD build = GetWindowsBuild();
+    if (build >= 22000) {
+        Wh_Log(L"Windows 11 (build %lu) detected. This mod is for Windows 10 only.", build);
+        return FALSE;
+    }
 
     HMODULE user32 = GetModuleHandleW(L"user32.dll");
-    if (!user32) {
-        Wh_Log(L"Failed to get user32.dll handle");
+    g_swca = user32 ? reinterpret_cast<PFN_SetWindowCompositionAttribute>(reinterpret_cast<void*>(
+                          GetProcAddress(user32, "SetWindowCompositionAttribute")))
+                    : nullptr;
+    if (!g_swca) {
+        Wh_Log(L"SetWindowCompositionAttribute not found");
         return FALSE;
     }
 
-    g_SetWindowCompositionAttribute = reinterpret_cast<PFN_SetWindowCompositionAttribute>(
-        GetProcAddress(user32, "SetWindowCompositionAttribute"));
-    if (!g_SetWindowCompositionAttribute) {
-        Wh_Log(L"SetWindowCompositionAttribute not found in user32.dll");
-        return FALSE;
-    }
-
-    g_taskbarCreatedMsg = RegisterWindowMessageW(L"TaskbarCreated");
-    g_uninitializing.store(false);
+    g_uninitializing = false;
+    g_msgRefresh = RegisterWindowMessageW(L"Win10TaskbarStyler.Refresh");
+    g_msgCleanup = RegisterWindowMessageW(L"Win10TaskbarStyler.Cleanup");
+    if (!g_msgRefresh || !g_msgCleanup) return FALSE;
 
     LoadSettings();
-    RefreshAllTaskbars();
-
-    g_workerThread = CreateThread(nullptr, 0, WorkerThreadProc, nullptr, 0, &g_workerThreadId);
-    if (!g_workerThread) {
-        Wh_Log(L"Failed to create worker thread (err=%lu)", GetLastError());
-        return FALSE;
+    if (g_logLevel.load() >= 1) {
+        Wh_Log(L"Initialized Windows 10 Taskbar Styler v1.2.0 (build %lu)", build);
     }
 
+    Wh_SetFunctionHook(reinterpret_cast<void*>(CreateWindowExW),
+                       reinterpret_cast<void*>(CreateWindowExW_Hook),
+                       reinterpret_cast<void**>(&CreateWindowExW_Original));
+
+    TrackExistingTaskbars();
+
+    if (!StartWorker()) {
+        if (g_logLevel.load() >= 1) {
+            Wh_Log(L"Failed to start the event thread. Dynamic states will not update.");
+        }
+    }
     return TRUE;
 }
 
-void Wh_ModUninit() {
-    Wh_Log(L"Uninitializing Windows 10 Taskbar Styler");
-    g_uninitializing.store(true);
-
-    if (g_workerThread) {
-        PostThreadMessageW(g_workerThreadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_workerThread, 3000);
-        CloseHandle(g_workerThread);
-        g_workerThread = nullptr;
-        g_workerThreadId = 0;
-    }
-
-    std::unordered_map<HWND, TaskbarWindowInfo> snapshot;
-    {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        snapshot = g_taskbars;
-        g_taskbars.clear();
-    }
-
-    for (const auto& kv : snapshot) {
-        HWND hwnd = kv.first;
-        const TaskbarWindowInfo& info = kv.second;
-        if (!IsWindow(hwnd)) {
-            continue;
-        }
-        if (info.isSubclassed) {
-            SendMessageTimeoutW(hwnd, WM_APP_UNSUBCLASS, 0, 0, SMTO_ABORTIFHUNG, 500, nullptr);
-        }
-        RestoreTaskbarWindow(hwnd, info);
-    }
+void Wh_ModSettingsChanged() {
+    LoadSettings();
+    PostRefreshAll();
 }
 
-void Wh_ModSettingsChanged() {
-    Wh_Log(L"Settings changed, reapplying Windows 10 Taskbar Styler");
-    LoadSettings();
-    PostRefreshToAllTaskbars();
-    if (g_workerThreadId != 0) {
-        PostThreadMessageW(g_workerThreadId, WM_APP_REFRESH_STYLE, 0, 0);
+void Wh_ModUninit() {
+    g_uninitializing = true;
+    StopWorker();
+
+    std::unordered_map<HWND, TaskbarInfo*> taskbars;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        taskbars.swap(g_taskbars);
+    }
+
+    for (auto& kv : taskbars) {
+        HWND hwnd = kv.first;
+        if (IsWindow(hwnd)) {
+            DWORD_PTR result = 0;
+            SendMessageTimeoutW(hwnd, g_msgCleanup, 0, 0, SMTO_ABORTIFHUNG, 3000, &result);
+            WindhawkUtils::RemoveWindowSubclassFromAnyThread(hwnd, TaskbarSubclassProc);
+        }
+        delete kv.second;
     }
 }
